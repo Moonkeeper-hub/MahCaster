@@ -18,7 +18,11 @@ $node = '.deps-stage4/src/node-v24.23.0-win-x64'
 $nodeExe = Join-Path $node 'node.exe'
 $officialNodeHash = '1a86b01b32f129527aaf4226c334a8f75a0d318fd021c9f05112f3b8bac08c25'
 if((Get-FileHash -LiteralPath $nodeExe).Hash -ne $officialNodeHash){throw 'Expected the verified Node.js 24.23.0 x64 runtime'}
-$dll = 'obs-plugin/build-ninja/macra-broadcast.dll'
+$build = 'obs-plugin/build-ninja'
+if (!(Select-String -Quiet -LiteralPath "$build/CMakeCache.txt" -Pattern '^MACRA_INTEGRATION_TEST:BOOL=OFF$')) {
+  throw 'Packaging requires the release build with MACRA_INTEGRATION_TEST=OFF.'
+}
+$dll = "$build/macra-broadcast.dll"
 $binary = [Text.Encoding]::ASCII.GetString([IO.File]::ReadAllBytes((Resolve-Path $dll).Path))
 if(!$binary.Contains($release.buildId)){throw 'DLL and server build IDs disagree'}
 
