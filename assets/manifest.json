@@ -1,0 +1,542 @@
+[
+  {
+    "file": "backgrounds/manga-black.png",
+    "width": 244,
+    "height": 98,
+    "alphaMin": 255,
+    "alphaMax": 255,
+    "bounds": [
+      0,
+      0,
+      243,
+      97
+    ],
+    "pixelFormat": "Format24bppRgb",
+    "usedBy": "плашки"
+  },
+  {
+    "file": "backgrounds/manga-ivory.png",
+    "width": 237,
+    "height": 98,
+    "alphaMin": 255,
+    "alphaMax": 255,
+    "bounds": [
+      0,
+      0,
+      236,
+      97
+    ],
+    "pixelFormat": "Format24bppRgb",
+    "usedBy": "VS, таблицы"
+  },
+  {
+    "file": "backgrounds/manga-red.png",
+    "width": 235,
+    "height": 98,
+    "alphaMin": 255,
+    "alphaMax": 255,
+    "bounds": [
+      0,
+      0,
+      234,
+      97
+    ],
+    "pixelFormat": "Format24bppRgb",
+    "usedBy": "VS"
+  },
+  {
+    "file": "effects/brush-black.png",
+    "width": 199,
+    "height": 91,
+    "alphaMin": 0,
+    "alphaMax": 255,
+    "bounds": [
+      0,
+      0,
+      198,
+      90
+    ],
+    "pixelFormat": "Format32bppArgb",
+    "usedBy": "плашки, VS и эффекты врезок"
+  },
+  {
+    "file": "effects/brush-gold.png",
+    "width": 195,
+    "height": 97,
+    "alphaMin": 0,
+    "alphaMax": 255,
+    "bounds": [
+      0,
+      0,
+      194,
+      96
+    ],
+    "pixelFormat": "Format32bppArgb",
+    "usedBy": "плашки, VS и эффекты врезок"
+  },
+  {
+    "file": "effects/brush-red.png",
+    "width": 212,
+    "height": 100,
+    "alphaMin": 0,
+    "alphaMax": 255,
+    "bounds": [
+      0,
+      0,
+      211,
+      99
+    ],
+    "pixelFormat": "Format32bppArgb",
+    "usedBy": "плашки, VS и эффекты врезок"
+  },
+  {
+    "file": "effects/burst-center.png",
+    "width": 192,
+    "height": 99,
+    "alphaMin": 0,
+    "alphaMax": 255,
+    "bounds": [
+      0,
+      0,
+      191,
+      98
+    ],
+    "pixelFormat": "Format32bppArgb",
+    "usedBy": "плашки, VS и эффекты врезок"
+  },
+  {
+    "file": "effects/cloud-large.png",
+    "width": 295,
+    "height": 99,
+    "alphaMin": 0,
+    "alphaMax": 255,
+    "bounds": [
+      0,
+      0,
+      294,
+      98
+    ],
+    "pixelFormat": "Format32bppArgb",
+    "usedBy": "плашки, VS и эффекты врезок"
+  },
+  {
+    "file": "effects/cloud-medium.png",
+    "width": 165,
+    "height": 70,
+    "alphaMin": 0,
+    "alphaMax": 255,
+    "bounds": [
+      0,
+      0,
+      164,
+      69
+    ],
+    "pixelFormat": "Format32bppArgb",
+    "usedBy": "не используется"
+  },
+  {
+    "file": "effects/cloud-small.png",
+    "width": 122,
+    "height": 50,
+    "alphaMin": 0,
+    "alphaMax": 255,
+    "bounds": [
+      0,
+      0,
+      121,
+      49
+    ],
+    "pixelFormat": "Format32bppArgb",
+    "usedBy": "не используется"
+  },
+  {
+    "file": "effects/halftone.png",
+    "width": 149,
+    "height": 99,
+    "alphaMin": 0,
+    "alphaMax": 255,
+    "bounds": [
+      0,
+      0,
+      148,
+      98
+    ],
+    "pixelFormat": "Format32bppArgb",
+    "usedBy": "плашки, VS и эффекты врезок"
+  },
+  {
+    "file": "effects/impact.png",
+    "width": 172,
+    "height": 96,
+    "alphaMin": 0,
+    "alphaMax": 255,
+    "bounds": [
+      0,
+      0,
+      171,
+      95
+    ],
+    "pixelFormat": "Format32bppArgb",
+    "usedBy": "не используется"
+  },
+  {
+    "file": "effects/petals.png",
+    "width": 103,
+    "height": 99,
+    "alphaMin": 0,
+    "alphaMax": 255,
+    "bounds": [
+      0,
+      0,
+      102,
+      98
+    ],
+    "pixelFormat": "Format32bppArgb",
+    "usedBy": "не используется"
+  },
+  {
+    "file": "effects/speed-lines.png",
+    "width": 96,
+    "height": 99,
+    "alphaMin": 0,
+    "alphaMax": 255,
+    "bounds": [
+      0,
+      0,
+      95,
+      98
+    ],
+    "pixelFormat": "Format32bppArgb",
+    "usedBy": "не используется"
+  },
+  {
+    "file": "effects/swoosh.png",
+    "width": 162,
+    "height": 99,
+    "alphaMin": 0,
+    "alphaMax": 255,
+    "bounds": [
+      0,
+      0,
+      161,
+      98
+    ],
+    "pixelFormat": "Format32bppArgb",
+    "usedBy": "не используется"
+  },
+  {
+    "file": "frames/frame.png",
+    "width": 238,
+    "height": 108,
+    "alphaMin": 0,
+    "alphaMax": 255,
+    "bounds": [
+      0,
+      0,
+      237,
+      107
+    ],
+    "pixelFormat": "Format32bppArgb",
+    "usedBy": "турнирная таблица, другие столы"
+  },
+  {
+    "file": "frames/penalty-base.png",
+    "width": 1500,
+    "height": 650,
+    "alphaMin": 255,
+    "alphaMax": 255,
+    "bounds": [
+      0,
+      0,
+      1499,
+      649
+    ],
+    "pixelFormat": "Format32bppArgb",
+    "usedBy": "штраф"
+  },
+  {
+    "file": "frames/player-plate.png",
+    "width": 276,
+    "height": 63,
+    "alphaMin": 0,
+    "alphaMax": 255,
+    "bounds": [
+      0,
+      0,
+      275,
+      62
+    ],
+    "pixelFormat": "Format32bppArgb",
+    "usedBy": "плашки, другие столы"
+  },
+  {
+    "file": "frames/result-base.png",
+    "width": 1500,
+    "height": 650,
+    "alphaMin": 255,
+    "alphaMax": 255,
+    "bounds": [
+      0,
+      0,
+      1499,
+      649
+    ],
+    "pixelFormat": "Format32bppArgb",
+    "usedBy": "результат"
+  },
+  {
+    "file": "frames/tag-small.png",
+    "width": 129,
+    "height": 73,
+    "alphaMin": 0,
+    "alphaMax": 255,
+    "bounds": [
+      0,
+      0,
+      128,
+      72
+    ],
+    "pixelFormat": "Format32bppArgb",
+    "usedBy": "плашки, VS, результат"
+  },
+  {
+    "file": "frames/title-strip.png",
+    "width": 311,
+    "height": 69,
+    "alphaMin": 0,
+    "alphaMax": 255,
+    "bounds": [
+      0,
+      0,
+      310,
+      68
+    ],
+    "pixelFormat": "Format32bppArgb",
+    "usedBy": "VS, результат, штраф, таблицы"
+  },
+  {
+    "file": "lettering/mahjong-self.png",
+    "width": 281,
+    "height": 116,
+    "alphaMin": 0,
+    "alphaMax": 255,
+    "bounds": [
+      0,
+      0,
+      280,
+      115
+    ],
+    "pixelFormat": "Format32bppArgb",
+    "usedBy": "результат"
+  },
+  {
+    "file": "lettering/mahjong.png",
+    "width": 312,
+    "height": 121,
+    "alphaMin": 0,
+    "alphaMax": 255,
+    "bounds": [
+      0,
+      0,
+      311,
+      120
+    ],
+    "pixelFormat": "Format32bppArgb",
+    "usedBy": "результат"
+  },
+  {
+    "file": "lettering/penalty.png",
+    "width": 298,
+    "height": 111,
+    "alphaMin": 0,
+    "alphaMax": 255,
+    "bounds": [
+      0,
+      0,
+      297,
+      110
+    ],
+    "pixelFormat": "Format32bppArgb",
+    "usedBy": "штраф"
+  },
+  {
+    "file": "lettering/vs.png",
+    "width": 233,
+    "height": 121,
+    "alphaMin": 0,
+    "alphaMax": 255,
+    "bounds": [
+      0,
+      0,
+      232,
+      120
+    ],
+    "pixelFormat": "Format32bppArgb",
+    "usedBy": "VS"
+  },
+  {
+    "file": "silhouettes/analyst.png",
+    "width": 190,
+    "height": 237,
+    "alphaMin": 0,
+    "alphaMax": 255,
+    "bounds": [
+      0,
+      0,
+      189,
+      236
+    ],
+    "pixelFormat": "Format32bppArgb",
+    "usedBy": "VS, результат, штраф, панель"
+  },
+  {
+    "file": "silhouettes/bearded-man.png",
+    "width": 1308,
+    "height": 1203,
+    "alphaMin": 0,
+    "alphaMax": 255,
+    "bounds": [
+      44,
+      29,
+      1307,
+      1202
+    ],
+    "pixelFormat": "Format32bppArgb",
+    "usedBy": "VS, результат, штраф, панель"
+  },
+  {
+    "file": "silhouettes/challenger.png",
+    "width": 205,
+    "height": 238,
+    "alphaMin": 0,
+    "alphaMax": 255,
+    "bounds": [
+      0,
+      0,
+      204,
+      237
+    ],
+    "pixelFormat": "Format32bppArgb",
+    "usedBy": "VS, результат, штраф, панель"
+  },
+  {
+    "file": "silhouettes/kitsune.png",
+    "width": 1293,
+    "height": 1216,
+    "alphaMin": 0,
+    "alphaMax": 255,
+    "bounds": [
+      0,
+      0,
+      1292,
+      1215
+    ],
+    "pixelFormat": "Format32bppArgb",
+    "usedBy": "VS, результат, штраф, панель"
+  },
+  {
+    "file": "silhouettes/riveter.png",
+    "width": 1312,
+    "height": 1199,
+    "alphaMin": 0,
+    "alphaMax": 255,
+    "bounds": [
+      0,
+      0,
+      1247,
+      1198
+    ],
+    "pixelFormat": "Format32bppArgb",
+    "usedBy": "VS, результат, штраф, панель"
+  },
+  {
+    "file": "silhouettes/samurai.png",
+    "width": 1294,
+    "height": 1216,
+    "alphaMin": 0,
+    "alphaMax": 255,
+    "bounds": [
+      0,
+      0,
+      1263,
+      1215
+    ],
+    "pixelFormat": "Format32bppArgb",
+    "usedBy": "VS, результат, штраф, панель"
+  },
+  {
+    "file": "silhouettes/strategist.png",
+    "width": 218,
+    "height": 244,
+    "alphaMin": 0,
+    "alphaMax": 255,
+    "bounds": [
+      0,
+      0,
+      217,
+      243
+    ],
+    "pixelFormat": "Format32bppArgb",
+    "usedBy": "VS, результат, штраф, панель"
+  },
+  {
+    "file": "winds/east.png",
+    "width": 128,
+    "height": 128,
+    "alphaMin": 0,
+    "alphaMax": 255,
+    "bounds": [
+      4,
+      4,
+      123,
+      123
+    ],
+    "pixelFormat": "Format32bppArgb",
+    "usedBy": "плашки, VS, результат, штраф"
+  },
+  {
+    "file": "winds/north.png",
+    "width": 128,
+    "height": 128,
+    "alphaMin": 0,
+    "alphaMax": 255,
+    "bounds": [
+      4,
+      4,
+      123,
+      123
+    ],
+    "pixelFormat": "Format32bppArgb",
+    "usedBy": "плашки, VS, результат, штраф"
+  },
+  {
+    "file": "winds/south.png",
+    "width": 128,
+    "height": 128,
+    "alphaMin": 0,
+    "alphaMax": 255,
+    "bounds": [
+      4,
+      4,
+      123,
+      123
+    ],
+    "pixelFormat": "Format32bppArgb",
+    "usedBy": "плашки, VS, результат, штраф"
+  },
+  {
+    "file": "winds/west.png",
+    "width": 128,
+    "height": 128,
+    "alphaMin": 0,
+    "alphaMax": 255,
+    "bounds": [
+      4,
+      4,
+      123,
+      123
+    ],
+    "pixelFormat": "Format32bppArgb",
+    "usedBy": "плашки, VS, результат, штраф"
+  }
+]

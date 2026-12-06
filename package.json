@@ -1,0 +1,16 @@
+{
+  "name": "mahcaster",
+  "version": "0.2.0",
+  "license": "GPL-2.0-or-later",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "ws": "8.23.1"
+  }
+}

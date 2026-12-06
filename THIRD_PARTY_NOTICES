@@ -1,0 +1,44 @@
+MahCaster — third-party notices
+
+Project source is GPL-2.0-or-later. See LICENSE. Corresponding MahCaster
+source and build instructions: https://github.com/Moonkeeper-hub/MahCaster
+
+OBS Studio, libobs and obs-frontend-api
+https://github.com/obsproject/obs-studio/tree/33.0.3
+Copyright OBS contributors. The native module links to OBS libraries from the
+user's OBS installation. The v2 GPL text is included as LICENSE. The specific
+source file notices remain in the pinned upstream tree used for the build.
+
+obs-browser
+https://github.com/obsproject/obs-browser/tree/08a0ada1d77b7003735823ff07cf1be1fb427ac1
+Copyright OBS Browser contributors. The build uses its browser-panel interface.
+See licenses/OBS-Browser-GPL-2.0.txt. obs-browser and CEF are supplied by OBS.
+
+Qt 6.11.1 Core, Widgets and Network
+https://doc.qt.io/qt-6/licensing.html
+Build headers and import libraries are from the pinned OBS dependencies.
+The package uses the Qt DLLs of OBS and does not redistribute Qt DLLs or fonts.
+
+Node.js 24.23.0
+https://nodejs.org/en/blog/release/v24.23.0
+The official Windows x64 executable runs as a separate process. The package
+copies the complete license and bundled third-party notices distributed with
+that executable to data/licenses/Node-LICENSE.txt.
+
+ws 8.23.1
+https://github.com/websockets/ws
+MIT, copyright Einar Otto Stangvik and ws contributors. See licenses/ws-MIT.txt.
+
+Inno Setup 7.1.1
+https://jrsoftware.org/isinfo.php
+Installer built with Inno Setup by Jordan Russell and Martijn Laan. See
+licenses/Inno-Setup.txt. Use of the build tool remains subject to its terms.
+
+MaCRa
+https://github.com/importandrew/MaCRa
+Independent tournament system. MahCaster communicates with its HTTP API.
+MaCRa source code and server are not bundled.
+
+System fonts
+Text uses fonts available in Windows, OBS/CEF and the browser. The package does
+not include font files. See ASSET_LICENSES.md for artwork.

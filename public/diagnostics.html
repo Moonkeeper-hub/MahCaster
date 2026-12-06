@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="macra-build" content="__MACRA_BUILD_ID__">
+  <title>Диагностика MahCaster</title>
+</head>
+<body>
+  <h1>Диагностика MahCaster</h1>
+  <a href="/control">К панели управления</a>
+  <button id="get">Проверить GET</button>
+  <button id="post">Проверить POST без изменения эфира</button>
+  <button id="sse">Проверить SSE</button>
+  <pre id="report" style="white-space:pre-wrap;overflow-wrap:anywhere">Ожидание JavaScript</pre>
+  <script type="module" src="/diagnostics.js?v=__MACRA_BUILD_ID__"></script>
+</body>
+</html>
