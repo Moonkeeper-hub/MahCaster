@@ -49,32 +49,7 @@ try {
   $assets = Get-Content -Raw 'assets/manifest.json' | ConvertFrom-Json
   Copy-Item -LiteralPath 'assets/manifest.json' -Destination "$web/assets/manifest.json"
   foreach($asset in $assets){
-    if($asset.file -notmatch '^(?:(?:backgrounds|effects|frames|lettering|silhouettes|winds)/[a-z0-9_.-]+\.(?:png|webp)|tiles/(?:[1-9][mps]|[1-7]z)\.svg)){throw "Invalid asset path: $($asset.file)"}
-    $target = Join-Path "$web/assets" $asset.file
-    New-Item -ItemType Directory -Force -Path (Split-Path $target -Parent) | Out-Null
-    Copy-Item -LiteralPath (Join-Path 'assets' $asset.file) -Destination $target
-  }
-  foreach($file in @('src/server.js','public/index.html','public/client.js','public/silhouettes.js','node_modules/ws/index.js')){
-    if(!(Test-Path -LiteralPath "$web/$file" -PathType Leaf)){throw "Missing package file $file"}
-  }
-
-  $zip = Join-Path $output "MahCaster-Portable-v$($release.version)-win-x64.zip"
-  $exe = Join-Path $output "MahCaster-Setup-v$($release.version)-win-x64.exe"
-  & tar.exe -a -cf $zip -C $stage macra-broadcast
-  if($LASTEXITCODE -ne 0){throw 'ZIP creation failed'}
-  & $compiler "/DMyAppVersion=$($release.version)" "/DOutputDirectory=$output" "/DStageDirectory=$plugin" 'packaging/macra.iss'
-  if($LASTEXITCODE -ne 0){throw 'Inno Setup failed'}
-  Get-FileHash -Algorithm SHA256 $exe,$zip |
-    ForEach-Object { "$($_.Hash.ToLowerInvariant())  $([IO.Path]::GetFileName($_.Path))" } |
-    Set-Content -Encoding Ascii (Join-Path $output 'SHA256SUMS.txt')
-} finally {
-  if(Test-Path -LiteralPath $stage){
-    $resolved = (Resolve-Path -LiteralPath $stage).Path
-    if([IO.Path]::GetDirectoryName($resolved) -ne $stagingRoot){throw 'Unsafe staging cleanup path'}
-    Remove-Item -LiteralPath $resolved -Recurse -Force
-  }
-}
-){throw "Invalid asset path: $($asset.file)"}
+    if($asset.file -notmatch '^(?:(?:backgrounds|effects|frames|lettering|silhouettes|winds)/[a-z0-9_.-]+\.(?:png|webp)|tiles/(?:[1-9][mps]|[1-7]z)\.svg)$'){throw "Invalid asset path: $($asset.file)"}
     $target = Join-Path "$web/assets" $asset.file
     New-Item -ItemType Directory -Force -Path (Split-Path $target -Parent) | Out-Null
     Copy-Item -LiteralPath (Join-Path 'assets' $asset.file) -Destination $target
