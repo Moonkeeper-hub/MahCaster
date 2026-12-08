@@ -396,6 +396,8 @@ async function command(body){
 const mime={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.svg':'image/svg+xml','.png':'image/png'};
 const publicFiles=new Map([
   ['/app.js','app.js'], ['/assets.js','assets.js'], ['/silhouettes.js','silhouettes.js'], ['/style.css','style.css'],
+  ['/shared/graphics.js','shared/graphics.js'],
+  ['/layouts/mcr/index.js','layouts/mcr/index.js'], ['/layouts/mcr/layout.css','layouts/mcr/layout.css'],
   ['/diagnostics','diagnostics.html'], ['/diagnostics.js','diagnostics.js'], ['/client.js','client.js']
 ]);
 const pageRoutes=new Set(['/','/control','/preview','/preview/assets','/overlay/program','/overlay/round',
