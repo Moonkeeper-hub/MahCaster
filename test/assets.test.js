@@ -7,7 +7,7 @@ import {bundledSilhouettes} from '../public/silhouettes.js';
 test('манифест соответствует файлам и размерам ветров',async()=>{
   const manifest=JSON.parse((await readFile('assets/manifest.json','utf8')).replace(/^\uFEFF/,''));
   assert.equal(new Set(manifest.map(item=>item.file)).size,manifest.length);
-  for(const item of manifest){const data=await readFile(path.join('assets',item.file));assert.equal(data.subarray(1,4).toString(),'PNG');assert.equal(data.readUInt32BE(16),item.width,item.file);assert.equal(data.readUInt32BE(20),item.height,item.file);}
+  for(const item of manifest){const data=await readFile(path.join('assets',item.file));if(item.file.endsWith('.png')){assert.equal(data.subarray(1,4).toString(),'PNG');assert.equal(data.readUInt32BE(16),item.width,item.file);assert.equal(data.readUInt32BE(20),item.height,item.file);}else if(item.file.endsWith('.webp')){assert.equal(data.subarray(0,4).toString(),'RIFF');assert.equal(data.subarray(8,12).toString(),'WEBP');}else {assert.match(item.file,/^tiles\/(?:[1-9][mps]|[1-7]z)\.svg$/);assert.match(data.toString(),/<svg\b/);assert.doesNotMatch(data.toString(),/<(?:script|foreignObject|iframe)\b/i);}}
   for(const name of ['east','south','west','north']){const image=manifest.find(item=>item.file===`winds/${name}.png`);assert.equal(image.width,128);assert.equal(image.height,128);assert.equal(image.alphaMin,0);}
 });
 

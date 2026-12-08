@@ -165,6 +165,21 @@
     "usedBy": "плашки, VS и эффекты врезок"
   },
   {
+    "file": "effects/honba-stick.png",
+    "width": 640,
+    "height": 112,
+    "alphaMin": 0,
+    "alphaMax": 255,
+    "bounds": [
+      8,
+      8,
+      632,
+      100
+    ],
+    "pixelFormat": "rgba",
+    "usedBy": "Riichi"
+  },
+  {
     "file": "effects/impact.png",
     "width": 172,
     "height": 96,
@@ -193,6 +208,21 @@
     ],
     "pixelFormat": "Format32bppArgb",
     "usedBy": "не используется"
+  },
+  {
+    "file": "effects/riichi-stick.png",
+    "width": 640,
+    "height": 112,
+    "alphaMin": 0,
+    "alphaMax": 255,
+    "bounds": [
+      8,
+      8,
+      632,
+      100
+    ],
+    "pixelFormat": "rgba",
+    "usedBy": "Riichi"
   },
   {
     "file": "effects/speed-lines.png",
@@ -225,6 +255,21 @@
     "usedBy": "не используется"
   },
   {
+    "file": "frames/dora-panel.png",
+    "width": 640,
+    "height": 144,
+    "alphaMin": 0,
+    "alphaMax": 255,
+    "bounds": [
+      3,
+      3,
+      636,
+      140
+    ],
+    "pixelFormat": "rgba",
+    "usedBy": "Riichi"
+  },
+  {
     "file": "frames/frame.png",
     "width": 238,
     "height": 108,
@@ -238,6 +283,21 @@
     ],
     "pixelFormat": "Format32bppArgb",
     "usedBy": "турнирная таблица, другие столы"
+  },
+  {
+    "file": "frames/honba-panel.png",
+    "width": 300,
+    "height": 112,
+    "alphaMin": 0,
+    "alphaMax": 255,
+    "bounds": [
+      3,
+      3,
+      296,
+      108
+    ],
+    "pixelFormat": "rgba",
+    "usedBy": "Riichi"
   },
   {
     "file": "frames/penalty-base.png",
@@ -285,6 +345,21 @@
     "usedBy": "результат"
   },
   {
+    "file": "frames/riichi-highlight.png",
+    "width": 470,
+    "height": 173,
+    "alphaMin": 0,
+    "alphaMax": 253,
+    "bounds": [
+      0,
+      0,
+      469,
+      172
+    ],
+    "pixelFormat": "rgba",
+    "usedBy": "Riichi"
+  },
+  {
     "file": "frames/tag-small.png",
     "width": 129,
     "height": 73,
@@ -313,6 +388,21 @@
     ],
     "pixelFormat": "Format32bppArgb",
     "usedBy": "VS, результат, штраф, таблицы"
+  },
+  {
+    "file": "lettering/draw.png",
+    "width": 573,
+    "height": 225,
+    "alphaMin": 0,
+    "alphaMax": 253,
+    "bounds": [
+      0,
+      0,
+      572,
+      224
+    ],
+    "pixelFormat": "rgba",
+    "usedBy": "MCR, Riichi"
   },
   {
     "file": "lettering/mahjong-self.png",
@@ -360,6 +450,51 @@
     "usedBy": "штраф"
   },
   {
+    "file": "lettering/riichi.webp",
+    "width": 1920,
+    "height": 819,
+    "alphaMin": 0,
+    "alphaMax": 255,
+    "bounds": [
+      21,
+      19,
+      1895,
+      818
+    ],
+    "pixelFormat": "yuva420p",
+    "usedBy": "Riichi"
+  },
+  {
+    "file": "lettering/ron.webp",
+    "width": 1774,
+    "height": 887,
+    "alphaMin": 0,
+    "alphaMax": 255,
+    "bounds": [
+      0,
+      13,
+      1753,
+      871
+    ],
+    "pixelFormat": "yuva420p",
+    "usedBy": "Riichi"
+  },
+  {
+    "file": "lettering/tsumo.webp",
+    "width": 1774,
+    "height": 887,
+    "alphaMin": 0,
+    "alphaMax": 255,
+    "bounds": [
+      0,
+      10,
+      1761,
+      886
+    ],
+    "pixelFormat": "yuva420p",
+    "usedBy": "Riichi"
+  },
+  {
     "file": "lettering/vs.png",
     "width": 233,
     "height": 121,
@@ -391,17 +526,17 @@
   },
   {
     "file": "silhouettes/bearded-man.png",
-    "width": 1308,
-    "height": 1203,
+    "width": 654,
+    "height": 732,
     "alphaMin": 0,
     "alphaMax": 255,
     "bounds": [
-      44,
-      29,
-      1307,
-      1202
+      0,
+      7,
+      608,
+      731
     ],
-    "pixelFormat": "Format32bppArgb",
+    "pixelFormat": "rgba",
     "usedBy": "VS, результат, штраф, панель"
   },
   {
@@ -451,17 +586,17 @@
   },
   {
     "file": "silhouettes/samurai.png",
-    "width": 1294,
-    "height": 1216,
+    "width": 654,
+    "height": 732,
     "alphaMin": 0,
     "alphaMax": 255,
     "bounds": [
       0,
       0,
-      1263,
-      1215
+      653,
+      731
     ],
-    "pixelFormat": "Format32bppArgb",
+    "pixelFormat": "rgba",
     "usedBy": "VS, результат, штраф, панель"
   },
   {
@@ -478,6 +613,278 @@
     ],
     "pixelFormat": "Format32bppArgb",
     "usedBy": "VS, результат, штраф, панель"
+  },
+  {
+    "file": "tiles/1m.svg",
+    "width": 300,
+    "height": 400,
+    "alphaMin": 0,
+    "alphaMax": 255,
+    "usedBy": "Riichi"
+  },
+  {
+    "file": "tiles/1p.svg",
+    "width": 300,
+    "height": 400,
+    "alphaMin": 0,
+    "alphaMax": 255,
+    "usedBy": "Riichi"
+  },
+  {
+    "file": "tiles/1s.svg",
+    "width": 300,
+    "height": 400,
+    "alphaMin": 0,
+    "alphaMax": 255,
+    "usedBy": "Riichi"
+  },
+  {
+    "file": "tiles/1z.svg",
+    "width": 300,
+    "height": 400,
+    "alphaMin": 0,
+    "alphaMax": 255,
+    "usedBy": "Riichi"
+  },
+  {
+    "file": "tiles/2m.svg",
+    "width": 300,
+    "height": 400,
+    "alphaMin": 0,
+    "alphaMax": 255,
+    "usedBy": "Riichi"
+  },
+  {
+    "file": "tiles/2p.svg",
+    "width": 300,
+    "height": 400,
+    "alphaMin": 0,
+    "alphaMax": 255,
+    "usedBy": "Riichi"
+  },
+  {
+    "file": "tiles/2s.svg",
+    "width": 300,
+    "height": 400,
+    "alphaMin": 0,
+    "alphaMax": 255,
+    "usedBy": "Riichi"
+  },
+  {
+    "file": "tiles/2z.svg",
+    "width": 300,
+    "height": 400,
+    "alphaMin": 0,
+    "alphaMax": 255,
+    "usedBy": "Riichi"
+  },
+  {
+    "file": "tiles/3m.svg",
+    "width": 300,
+    "height": 400,
+    "alphaMin": 0,
+    "alphaMax": 255,
+    "usedBy": "Riichi"
+  },
+  {
+    "file": "tiles/3p.svg",
+    "width": 300,
+    "height": 400,
+    "alphaMin": 0,
+    "alphaMax": 255,
+    "usedBy": "Riichi"
+  },
+  {
+    "file": "tiles/3s.svg",
+    "width": 300,
+    "height": 400,
+    "alphaMin": 0,
+    "alphaMax": 255,
+    "usedBy": "Riichi"
+  },
+  {
+    "file": "tiles/3z.svg",
+    "width": 300,
+    "height": 400,
+    "alphaMin": 0,
+    "alphaMax": 255,
+    "usedBy": "Riichi"
+  },
+  {
+    "file": "tiles/4m.svg",
+    "width": 300,
+    "height": 400,
+    "alphaMin": 0,
+    "alphaMax": 255,
+    "usedBy": "Riichi"
+  },
+  {
+    "file": "tiles/4p.svg",
+    "width": 300,
+    "height": 400,
+    "alphaMin": 0,
+    "alphaMax": 255,
+    "usedBy": "Riichi"
+  },
+  {
+    "file": "tiles/4s.svg",
+    "width": 300,
+    "height": 400,
+    "alphaMin": 0,
+    "alphaMax": 255,
+    "usedBy": "Riichi"
+  },
+  {
+    "file": "tiles/4z.svg",
+    "width": 300,
+    "height": 400,
+    "alphaMin": 0,
+    "alphaMax": 255,
+    "usedBy": "Riichi"
+  },
+  {
+    "file": "tiles/5m.svg",
+    "width": 300,
+    "height": 400,
+    "alphaMin": 0,
+    "alphaMax": 255,
+    "usedBy": "Riichi"
+  },
+  {
+    "file": "tiles/5p.svg",
+    "width": 300,
+    "height": 400,
+    "alphaMin": 0,
+    "alphaMax": 255,
+    "usedBy": "Riichi"
+  },
+  {
+    "file": "tiles/5s.svg",
+    "width": 300,
+    "height": 400,
+    "alphaMin": 0,
+    "alphaMax": 255,
+    "usedBy": "Riichi"
+  },
+  {
+    "file": "tiles/5z.svg",
+    "width": 300,
+    "height": 400,
+    "alphaMin": 0,
+    "alphaMax": 255,
+    "usedBy": "Riichi"
+  },
+  {
+    "file": "tiles/6m.svg",
+    "width": 300,
+    "height": 400,
+    "alphaMin": 0,
+    "alphaMax": 255,
+    "usedBy": "Riichi"
+  },
+  {
+    "file": "tiles/6p.svg",
+    "width": 300,
+    "height": 400,
+    "alphaMin": 0,
+    "alphaMax": 255,
+    "usedBy": "Riichi"
+  },
+  {
+    "file": "tiles/6s.svg",
+    "width": 300,
+    "height": 400,
+    "alphaMin": 0,
+    "alphaMax": 255,
+    "usedBy": "Riichi"
+  },
+  {
+    "file": "tiles/6z.svg",
+    "width": 300,
+    "height": 400,
+    "alphaMin": 0,
+    "alphaMax": 255,
+    "usedBy": "Riichi"
+  },
+  {
+    "file": "tiles/7m.svg",
+    "width": 300,
+    "height": 400,
+    "alphaMin": 0,
+    "alphaMax": 255,
+    "usedBy": "Riichi"
+  },
+  {
+    "file": "tiles/7p.svg",
+    "width": 300,
+    "height": 400,
+    "alphaMin": 0,
+    "alphaMax": 255,
+    "usedBy": "Riichi"
+  },
+  {
+    "file": "tiles/7s.svg",
+    "width": 300,
+    "height": 400,
+    "alphaMin": 0,
+    "alphaMax": 255,
+    "usedBy": "Riichi"
+  },
+  {
+    "file": "tiles/7z.svg",
+    "width": 300,
+    "height": 400,
+    "alphaMin": 0,
+    "alphaMax": 255,
+    "usedBy": "Riichi"
+  },
+  {
+    "file": "tiles/8m.svg",
+    "width": 300,
+    "height": 400,
+    "alphaMin": 0,
+    "alphaMax": 255,
+    "usedBy": "Riichi"
+  },
+  {
+    "file": "tiles/8p.svg",
+    "width": 300,
+    "height": 400,
+    "alphaMin": 0,
+    "alphaMax": 255,
+    "usedBy": "Riichi"
+  },
+  {
+    "file": "tiles/8s.svg",
+    "width": 300,
+    "height": 400,
+    "alphaMin": 0,
+    "alphaMax": 255,
+    "usedBy": "Riichi"
+  },
+  {
+    "file": "tiles/9m.svg",
+    "width": 300,
+    "height": 400,
+    "alphaMin": 0,
+    "alphaMax": 255,
+    "usedBy": "Riichi"
+  },
+  {
+    "file": "tiles/9p.svg",
+    "width": 300,
+    "height": 400,
+    "alphaMin": 0,
+    "alphaMax": 255,
+    "usedBy": "Riichi"
+  },
+  {
+    "file": "tiles/9s.svg",
+    "width": 300,
+    "height": 400,
+    "alphaMin": 0,
+    "alphaMax": 255,
+    "usedBy": "Riichi"
   },
   {
     "file": "winds/east.png",

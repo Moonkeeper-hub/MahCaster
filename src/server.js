@@ -449,7 +449,7 @@ const server=http.createServer(async(req,res)=>{
     if(pageRoutes.has(url.pathname))file='public/index.html';
     if(url.pathname.startsWith('/assets/')){
       const relative=decodeURIComponent(url.pathname.slice(8));
-      if(relative==='manifest.json'||/^(silhouettes|effects|lettering|winds|backgrounds|frames)\/[a-zA-Z0-9._-]+\.(png|svg|webp)$/.test(relative))
+      if(relative==='manifest.json'||/^(silhouettes|effects|lettering|winds|backgrounds|frames)\/[a-zA-Z0-9._-]+\.(png|svg|webp)$/.test(relative)||/^tiles\/(?:[1-9][mps]|[1-7]z)\.svg$/.test(relative))
         file=path.join('assets',relative);
     }
     if(!file)return writeJson(res,404,{error:'Ресурс не найден'});
