@@ -6,6 +6,9 @@ import {createHash, randomUUID} from 'node:crypto';
 import {WebSocketServer, WebSocket} from 'ws';
 import {DemoProvider, MacraApiProvider} from './providers.js';
 import {adaptGame, handLabel} from './model.js';
+import {RiichiDemoProvider} from './demo-riichi.js';
+import {PantheonProvider,pantheonDefaults} from './pantheon-provider.js';
+import {riichiHandKey} from './riichi.js';
 import {BroadcastState} from './broadcast.js';
 import {beforeTour, catalogue, readSchedule} from './selection.js';
 import {bundledSilhouettes, findSilhouette} from '../public/silhouettes.js';
@@ -24,24 +27,31 @@ const identity={
 const sockets=new WebSocketServer({noServer:true,maxPayload:1024});
 let stateRevision=0, stopping=false, ready=false, gameInterval, heartbeat;
 let saved={}; try { saved=JSON.parse(await readFile(dataFile,'utf8')); } catch {}
-const demo=new DemoProvider(saved.demo); let provider=demo, liveCandidate=null, activeGeneration=0;
+const demos={mcr:new DemoProvider(saved.demo),riichi:new RiichiDemoProvider(saved.riichiDemo)};
+let demoRuleset=saved.demoRuleset==='riichi'?'riichi':'mcr';
+let demo=demos[demoRuleset], provider=demo, liveCandidate=null, activeGeneration=0;
 const engine=new BroadcastState(saved.engine);
 const settings={resultAutoShow:false,penaltyAutoShow:false,resultAutoHide:true,penaltyAutoHide:true,resultDuration:10,penaltyDuration:6,speed:1,resultSpeed:1,penaltySpeed:1,animations:true,scoreAnimation:true,gamePoll:3,standingsPoll:15,standingsScrollSpeed:30,tablesScrollSpeed:30,...saved.settings};
-const state={mode:'demo',connection:'demo',error:null,lastSuccess:null,macraUrl:saved.macraUrl||'',eventId:1,gameId:saved.demoGameId??(saved.stateVersion===2?saved.gameId:null),manualRound:saved.demoRound??demo.data.round,manualTable:saved.demoTable??1,events:[],games:[],ratings:{ratings:[],below_minimum:[]},comments:saved.comments||{},penaltyComments:saved.penaltyComments||{},portraits:saved.portraits||{},seatMap:saved.seatMap||{},settings,scroll:{standings:{paused:false,position:0},tables:{paused:false,position:0}},simulating:false};
+const state={mode:'demo',ruleset:demoRuleset,provider:'demo',connection:'demo',error:null,lastSuccess:null,macraUrl:saved.macraUrl||'',pantheonUrls:saved.pantheonUrls??pantheonDefaults,eventId:1,gameId:null,manualRound:demo.data.round,manualTable:1,events:[],games:[],ratings:{ratings:[],below_minimum:[]},comments:saved.comments||{},penaltyComments:saved.penaltyComments||{},portraits:saved.portraits||{},seatMap:saved.seatMap||{},settings,scroll:{standings:{paused:false,position:0},tables:{paused:false,position:0}},simulating:false};
 let setupAttempt=0;
-const newSetup = () => ({attempt:++setupAttempt,stage:'disconnected',error:null,events:[],eventId:null,games:[],restoreGameId:null,scheduleRevision:0});
+const newSetup = () => ({provider:null,attempt:++setupAttempt,stage:'disconnected',error:null,events:[],eventId:null,games:[],restoreGameId:null,scheduleRevision:0});
 let liveSetup = newSetup();
 const portraitFlips=saved.portraitFlips||{};
 const liveSelections=saved.liveSelections || {};
 const liveSchedules=saved.liveSchedules || {};
 const liveTourRatings=saved.liveTourRatings || {};
-let demoSelection = {gameId:state.gameId, round:state.manualRound, table:state.manualTable};
-const clients=new Set();let timer=null,holdTimer=null,simulationTimer=null,gameBusy=null,eventsBusy=null,ratingsBusy=null,tablesBusy=null,fastAt=0,ratingsAt=0,backoff=0,retryAt=0,demoDisconnected=false,transitionSerial=0,platesVisible=true,plateTransitionPending=false;
+const demoSelections={
+  mcr:{gameId:saved.demoGameId??(saved.stateVersion===2?saved.gameId:null),round:saved.demoRound??demos.mcr.data.round,table:saved.demoTable??1},
+  riichi:saved.riichiDemoSelection??{gameId:null,round:demos.riichi.data.round,table:1},
+};
+let handVisual={key:null,marks:[],tiles:[]};
+Object.assign(state,{gameId:demoSelections[demoRuleset].gameId,manualRound:demoSelections[demoRuleset].round,manualTable:demoSelections[demoRuleset].table});
+const clients=new Set();let timer=null,holdTimer=null,simulationTimer=null,gameBusy=null,eventsBusy=null,ratingsBusy=null,tablesBusy=null,fastAt=0,ratingsAt=0,tablesAt=0,backoff=0,retryAt=0,demoDisconnected=false,transitionSerial=0,platesVisible=true,plateTransitionPending=false;
 let savePromise=Promise.resolve();
 function save(){
-  if(provider===demo)demoSelection={gameId:state.gameId,round:state.manualRound,table:state.manualTable};
-  const snapshot={demo:demo.data,engine:{games:engine.games},settings,stateVersion:4,macraUrl:state.macraUrl,liveSelections,liveSchedules,liveTourRatings,
-    demoGameId:demoSelection.gameId,demoRound:demoSelection.round,demoTable:demoSelection.table,
+  if(provider===demo)demoSelections[demoRuleset]={gameId:state.gameId,round:state.manualRound,table:state.manualTable};
+  const snapshot={demo:demos.mcr.data,riichiDemo:demos.riichi.data,demoRuleset,riichiDemoSelection:demoSelections.riichi,engine:{games:engine.games},settings,stateVersion:4,macraUrl:state.macraUrl,pantheonUrls:state.pantheonUrls,liveSelections,liveSchedules,liveTourRatings,
+    demoGameId:demoSelections.mcr.gameId,demoRound:demoSelections.mcr.round,demoTable:demoSelections.mcr.table,
     comments:state.comments,penaltyComments:state.penaltyComments,portraits:state.portraits,portraitFlips,seatMap:state.seatMap};
   savePromise=savePromise.then(async()=>{await mkdir(path.dirname(dataFile),{recursive:true});const tmp=dataFile+'.tmp';await writeFile(tmp,JSON.stringify(snapshot));await rename(tmp,dataFile);}).catch(e=>console.error('Не удалось сохранить состояние:',e.message));
 }
@@ -52,16 +62,17 @@ function diagnostics(){
   for(const item of list){const key=item.path.replace(/\/\d+/g,'/:id');const e=endpoints[key]||={count:0,errors:0,bytes:0,ms:0};e.count++;e.errors+=Number(item.failed);e.bytes+=item.bytes;e.ms+=item.ms;}
   for(const e of Object.values(endpoints))e.averageMs=Math.round(e.ms/e.count);
   return {perMinute:list.length,total:api?.totalRequests||0,errors:api?.totalErrors||0,decodedBytes:api?.totalBytes||0,wireBytes:null,
-    endpoints,requests:list,clients:clients.size,lastSync:engine.lastSync,pendingSync:engine.pendingSync,
+    endpoints,requests:list,provider:state.provider,ruleset:state.ruleset,pantheon:api?.diagnostics??null,clients:clients.size,lastSync:engine.lastSync,pendingSync:engine.pendingSync,
     gamePoll:settings.gamePoll,standingsPoll:settings.standingsPoll,
     cycles:{game:!!state.gameId&&!blocked.has('game')&&engine.authoritativeGameState?.status!=='ended',
       standings:engine.programState.type==='standings'&&engine.programState.phase!=='hidden',
-      tables:false},retryAt:retryAt||null};
+      tables:state.ruleset==='riichi'&&engine.programState.type==='tables'&&engine.programState.phase!=='hidden'},retryAt:retryAt||null};
 }
 function publicState(){const current=engine.current||{};return {...state,liveSetup,silhouettes,portraitFlips,
   demoCatalogue:provider===demo&&!liveCandidate?demo.listGames(true).games:[],gameKey:engine.key,stateRevision,
   instanceId:identity.instanceId,buildId:identity.buildId,platesVisible,game:engine.authoritativeGameState,
-  authoritativeGameState:engine.authoritativeGameState,broadcastGameState:engine.broadcastGameState,handLabel:handLabel(engine.broadcastGameState),vsSnapshot:engine.vsSnapshot,
+  authoritativeGameState:engine.authoritativeGameState,broadcastGameState:engine.broadcastGameState,handLabel:state.ruleset==='riichi'?(engine.broadcastGameState?.status==='live'?engine.broadcastGameState.round.kanji:null):handLabel(engine.broadcastGameState),vsSnapshot:engine.vsSnapshot,
+  riichiVisual:state.ruleset==='riichi'?{marks:handVisual.marks,tiles:handVisual.tiles}:null,
   resultCache:current.resultCache||[],pendingEvents:current.pendingEvents||[],programState:engine.programState,
   previewState:engine.previewState,diagnostics:{...diagnostics(),clients:clients.size+sockets.clients.size}};}
 function send(){
@@ -100,12 +111,16 @@ function failure(error, kind='game'){
   }else sideRetries.set(kind,Date.now()+delay);
   if(error.metric)error.metric.retryAt=kind==='game'?retryAt:sideRetries.get(kind);
 }
-function resetPolling(){retryAt=0;backoff=0;fastAt=0;ratingsAt=0;blocked.clear();sideRetries.clear();}
-function offline(){if(provider===demo&&demoDisconnected)throw new Error('Демонстрационное отключение MaCRa');}
+function resetPolling(){retryAt=0;backoff=0;fastAt=0;ratingsAt=0;tablesAt=0;blocked.clear();sideRetries.clear();}
+function offline(){if(provider===demo&&demoDisconnected)throw new Error('Демонстрационное отключение');}
 function selectGame(id){
   const game=demo.listGames(true).games.find(item=>item.id===Number(id));
   if(!game)return;
-  if(state.gameId!==game.id || !engine.current){state.gameId=game.id;engine.select(state.eventId,game.id);fastAt=0;}
+  if(state.gameId!==game.id || !engine.current || engine.broadcastGameState?.ruleset!== (demoRuleset==='riichi'?'riichi':undefined)){
+    clearTimers();transitionSerial++;plateTransitionPending=false;platesVisible=true;
+    state.gameId=game.id;engine.select(state.eventId,game.id,demoRuleset==='riichi'?'demo:riichi:':'');
+    engine.previewState={type:null,eventId:null,commandId:0};fastAt=0;
+  }
   state.manualRound=game.tournamentRound;
   state.manualTable=game.table;
   state.games=demo.listGames(true).games.filter(item=>item.tournamentRound===game.tournamentRound);
@@ -135,15 +150,15 @@ async function refreshTables(){
   const generation=activeGeneration;
   tablesBusy=(async()=>{offline();const source=provider;const list=await source.listGames(state.eventId,['live']);
     if(generation!==activeGeneration)return;
-    state.games=source===demo?demo.listGames(true).games.filter(game=>game.tournamentRound===state.manualRound):
+    state.games=source===demo?demo.listGames(true).games.filter(game=>game.tournamentRound===state.manualRound):source.ruleset==='riichi'?list.games:
       [...catalogue(list.games,activeSchedule),...state.games.filter(game=>game.status==='ended'&&!list.games.some(live=>live.id===game.id))];
-    blocked.delete('tables');sideRetries.delete('tables');
+    tablesAt=Date.now();blocked.delete('tables');sideRetries.delete('tables');
   })().catch(error=>{if(generation===activeGeneration)failure(error,'tables');}).finally(()=>{tablesBusy=null;send();});
   return tablesBusy;
 }
 async function fetchGame(){
   if(!state.gameId)throw new Error('Партия не выбрана');offline();
-  if(provider===demo)return adaptGame(await demo.game(state.gameId,state.eventId));
+  if(provider===demo&&demoRuleset==='mcr')return adaptGame(await demo.game(state.gameId,state.eventId));
   return provider.game(state.gameId,state.eventId,engine.authoritativeGameState?.status);
 }
 let activeSchedule=null, activePreTour=null;
@@ -153,7 +168,11 @@ function snapshotMetadata(game){
     preRoundRatings,provenance:preRoundRatings?'рейтинг до тура':'рейтинг до тура недоступен',comments:state.comments,
     portraits:state.portraits,physicalSeats:game.players.map((p,i)=>state.seatMap[`${engine.key}:${i}`]||p.id)};
 }
-function ingestGame(game){return engine.ingest(game,state.eventId,snapshotMetadata(game));}
+function ingestGame(game){
+  const key=riichiHandKey(game);
+  if(key!==handVisual.key)handVisual={key,marks:[],tiles:[]};
+  return engine.ingest(game,state.eventId,snapshotMetadata(game));
+}
 async function refreshGame({sync=false}={}){
   if(gameBusy){
     const generation=activeGeneration, key=engine.key;
@@ -196,27 +215,30 @@ async function loadLiveEvents(candidate){
   setupStage('choose-event');
 }
 async function connectLive(body){
+  const type=body.type==='connect-pantheon'?'pantheon':'macra';
+  if(liveCandidate?.api!==provider)liveCandidate?.api?.cancel?.();
   const candidate={api:null,user:null};
   liveCandidate=candidate;
-  liveSetup=newSetup();
+  liveSetup={...newSetup(),provider:type};
   setupStage('validating');
   try{
-    candidate.api=new MacraApiProvider(body.url);
+    candidate.api=type==='pantheon'?new PantheonProvider({freyUrl:body.freyUrl,mimirUrl:body.mimirUrl}):new MacraApiProvider(body.url);
     const email=typeof body.email==='string'?body.email.trim():'';
-    if(!email||typeof body.password!=='string'||!body.password)throw new Error('Введите email и пароль MaCRa.');
+    if(!email||typeof body.password!=='string'||!body.password)throw new Error('Введите email и пароль.');
     setupStage('authenticating');
     const user=await candidate.api.login(email,body.password);
     if(candidate!==liveCandidate)return;
     setupStage('verifying');
-    const profile=await candidate.api.profile(user.id);
+    const profile=type==='pantheon'?user:await candidate.api.profile(user.id);
     if(candidate!==liveCandidate)return;
     candidate.user=profile;
-    candidate.namespace=createHash('sha256').update(`${candidate.api.base}/${profile.id}`).digest('hex').slice(0,24);
+    candidate.namespace=createHash('sha256').update(type==='pantheon'?candidate.api.frey+'|'+candidate.api.base+'/'+profile.id:candidate.api.base+'/'+profile.id).digest('hex').slice(0,24);
     candidate.gamesByEvent=new Map();
     setupStage('authenticated');
     await loadLiveEvents(candidate);
     if(candidate!==liveCandidate)return;
-    state.macraUrl=candidate.api.base;
+    if(type==='pantheon')state.pantheonUrls={frey:candidate.api.frey,mimir:candidate.api.base};
+    else state.macraUrl=candidate.api.base;
     const restore=liveSelections[candidate.namespace];
     if(restore&&liveSetup.events.some(event=>event.id===restore.eventId))await chooseLiveEvent(restore.eventId,{restoreGameId:restore.gameId});
   }catch(error){setupFailure(candidate,error);}
@@ -246,14 +268,14 @@ async function chooseLiveEvent(eventId,{refresh=false,restoreGameId=null}={}){
     if(!games){({games}=await candidate.api.listGames(event.id,event.finished_at?['ended']:undefined));}
     if(candidate!==liveCandidate)return;
     candidate.gamesByEvent.set(event.id,games);
-    liveSetup.games=catalogue(games,liveSchedules[key]);
+    liveSetup.games=candidate.api.ruleset==='riichi'?games:catalogue(games,liveSchedules[key]);
     if(liveSetup.games.some(game=>game.id===restoreGameId))liveSetup.restoreGameId=restoreGameId;
     setupStage('choose-game');
   }catch(error){setupFailure(candidate,error);}
 }
 function importSchedule(input){
   const candidate=liveCandidate;
-  if(setupBusy()||!candidate?.user||!liveSetup.eventId)throw new Error('Сначала загрузите партии турнира.');
+  if(setupBusy()||!candidate?.user||!liveSetup.eventId||candidate.api.ruleset==='riichi')throw new Error('Сначала загрузите партии MaCRa.');
   const games=candidate.gamesByEvent.get(liveSetup.eventId);
   if(!games)throw new Error('Сначала загрузите партии турнира.');
   const schedule=readSchedule(input);
@@ -268,24 +290,28 @@ async function applyLiveGame(body){
   if(setupBusy())throw new Error('Дождитесь окончания загрузки MaCRa.');
   if(!candidate?.user)throw new Error('Войдите в MaCRa.');
   const eventId=liveSetup.eventId;
-  const selected=liveSetup.games.find(item=>item.id===Number(body.gameId));
-  if(!selected)throw new Error('Выберите партию из списка MaCRa.');
+  const selected=liveSetup.games.find(item=>String(item.id)===String(body.gameId));
+  if(!selected)throw new Error('Выберите партию из доступного списка.');
+  const ruleset=candidate.api.ruleset??'mcr';
   const {tournamentRound:round,table}=selected;
   setupStage('loading-game');
   try{
+    candidate.api.cancelGame?.();
     const game=await candidate.api.game(selected.id,eventId,selected.status);
     if(candidate!==liveCandidate)return;
     clearTimers();clearInterval(simulationTimer);transitionSerial++;plateTransitionPending=false;
     activeGeneration++;
+    if(provider!==candidate.api)provider.cancel?.();
     provider=candidate.api;
     activeSchedule=liveSchedules[scheduleKey(candidate,eventId)]||null;
     const event=liveSetup.events.find(item=>item.id===eventId);
-    activePreTour=preTourRating(candidate,event,activeSchedule,round);
+    activePreTour=ruleset==='mcr'?preTourRating(candidate,event,activeSchedule,round):null;
     liveSelections[candidate.namespace]={eventId,gameId:game.id};
     liveSetup.restoreGameId=game.id;
-    Object.assign(state,{mode:'live',eventId,gameId:game.id,manualRound:round,manualTable:table,events:liveSetup.events,
+    Object.assign(state,{mode:'live',provider:ruleset==='riichi'?'pantheon':'macra',ruleset,eventId,gameId:game.id,manualRound:round,manualTable:table,events:liveSetup.events,
       games:liveSetup.games,ratings:{ratings:[],below_minimum:[]},simulating:false});
     engine.select(eventId,game.id,`${candidate.namespace}:`);
+    handVisual={key:null,marks:[],tiles:[]};
     engine.previewState={type:null,eventId:null,commandId:0};
     resetPolling();
     ingestGame(game);
@@ -297,17 +323,25 @@ async function applyLiveGame(body){
     setupStage('connected');
   }catch(error){setupFailure(candidate,error);}
 }
-async function switchToDemo(){
+async function switchToDemo(ruleset=demoRuleset){
+  if(!Object.hasOwn(demos,ruleset))throw new Error('Выберите MCR или Riichi.');
+  liveCandidate?.api?.cancel?.();
   liveCandidate=null;
   liveSetup=newSetup();
-  if(provider===demo)return;
+  if(provider===demo&&ruleset===demoRuleset)return;
+  provider.cancel?.();
+  demoRuleset=ruleset;
+  demo=demos[ruleset];
+  const demoSelection=demoSelections[ruleset];
   clearTimers();clearInterval(simulationTimer);transitionSerial++;plateTransitionPending=false;
   activeGeneration++;
   provider=demo;
   activeSchedule=null;activePreTour=null;
-  Object.assign(state,{mode:'demo',eventId:1,gameId:demoSelection.gameId,manualRound:demoSelection.round,
+  Object.assign(state,{mode:'demo',provider:'demo',ruleset,eventId:1,gameId:demoSelection.gameId,manualRound:demoSelection.round,
     manualTable:demoSelection.table,ratings:{ratings:[],below_minimum:[]},simulating:false});
-  if(state.gameId)engine.select(1,state.gameId);
+  if(state.gameId)engine.select(1,state.gameId,ruleset==='riichi'?'demo:riichi:':'');
+  else engine.clear();
+  handVisual={key:null,marks:[],tiles:[]};
   engine.previewState={type:null,eventId:null,commandId:0};
   resetPolling();
   platesVisible=true;
@@ -316,7 +350,7 @@ async function switchToDemo(){
 }
 function clearTimers(){clearTimeout(timer);clearTimeout(holdTimer);timer=null;holdTimer=null;}
 function duration(type,phase){if(!settings.animations)return 0;const speed=type==='result'?settings.resultSpeed:type==='penalty'?settings.penaltySpeed:settings.speed;const ms=phase==='entering'?({vs:1300,result:850,penalty:650,standings:550,tables:550}[type]||550):500;return ms/speed;}
-function scheduleAuto(){const p=engine.programState;const kind=p.type;if(!['result','penalty'].includes(kind))return;const enabled=kind==='result'?settings.resultAutoHide:settings.penaltyAutoHide;if(!enabled)return;const ms=1000*(kind==='result'?settings.resultDuration:settings.penaltyDuration);p.until=Date.now()+ms;const id=p.commandId;holdTimer=setTimeout(()=>{if(engine.programState.commandId===id)changeProgram(null);},ms);}
+function scheduleAuto(){const p=engine.programState;const kind=p.type;if(kind==='riichi'){const id=p.commandId;holdTimer=setTimeout(()=>{if(engine.programState.commandId===id)changeProgram(null);},2400);return;}if(!['result','penalty'].includes(kind))return;const enabled=kind==='result'?settings.resultAutoHide:settings.penaltyAutoHide;if(!enabled)return;const ms=1000*(kind==='result'?settings.resultDuration:settings.penaltyDuration);p.until=Date.now()+ms;const id=p.commandId;holdTimer=setTimeout(()=>{if(engine.programState.commandId===id)changeProgram(null);},ms);}
 async function finishExit(commandId){const p=engine.programState;if(p.phase!=='exiting'||p.commandId!==commandId)return;clearTimeout(timer);const next=p.next;const oldType=p.type,oldEvent=p.eventId;engine.programState={phase:'hidden',type:null,commandId:p.commandId};if(['result','penalty'].includes(oldType)){if(oldEvent!=null)engine.processed(oldEvent);engine.pendingSync=true;await refreshGame({sync:true});}else if(engine.pendingSync)await refreshGame({sync:true});if(commandId!==engine.programState.commandId)return;if(next){platesVisible=false;await activate(next);}else {save();const serial=transitionSerial;await processAuto();if(serial===transitionSerial&&engine.programState.phase==='hidden')platesVisible=!engine.pendingSync;send();}}
 async function activate(next){const id=next.commandId;engine.programState={...next,phase:'entering'};if(next.type==='standings')await refreshRatings();if(next.type==='tables')await refreshTables();if(engine.programState.commandId!==id)return;send();const ms=duration(next.type,'entering');timer=setTimeout(()=>{if(engine.programState.commandId!==id)return;engine.programState.phase='visible';scheduleAuto();send();},ms);save();}
 async function changeProgram(next,immediate=false){clearTimers();const serial=++transitionSerial;plateTransitionPending=false;const current=engine.programState;if(immediate){engine.programState={phase:'hidden',type:null,commandId:++engine.nextCommand};if(['result','penalty'].includes(current.type)){if(current.eventId!=null)engine.processed(current.eventId);engine.pendingSync=true;await refreshGame({sync:true});}if(serial===transitionSerial){if(next){platesVisible=false;await activate(next);}else platesVisible=!engine.pendingSync;}send();save();return;}if(current.phase==='hidden'){if(next){plateTransitionPending=true;platesVisible=false;send();if(settings.animations)await new Promise(resolve=>setTimeout(resolve,220));if(serial===transitionSerial){plateTransitionPending=false;await activate(next);}}else{platesVisible=!engine.pendingSync;send();}return;}const id=++engine.nextCommand;engine.programState={...current,phase:'exiting',commandId:id,next};send();timer=setTimeout(()=>finishExit(id),duration(current.type,'exiting')+300);}
@@ -326,9 +360,30 @@ async function showEvent(id,replay=false,allowCached=false){
   const type=queued?.kind||'result';await changeProgram(engine.prepare(type,id,replay));
 }
 async function processAuto(){if(engine.programState.phase!=='hidden')return;const item=engine.current?.pendingEvents[0];if(item && (item.kind==='penalty'?settings.penaltyAutoShow:settings.resultAutoShow))await showEvent(item.id);}
+function setRiichiVisual(body){
+  if(state.ruleset!=='riichi'||!handVisual.key)throw new Error('Нет текущей раздачи риичи.');
+  if(body.type==='riichi-mark'){
+    const id=Number(body.playerId);
+    if(!engine.authoritativeGameState.players.some(p=>p.id===id)||typeof body.value!=='boolean')throw new Error('Выберите игрока.');
+    handVisual.marks=body.value?[...new Set([...handVisual.marks,id])]:handVisual.marks.filter(value=>value!==id);
+  }else if(body.type==='dora-add'){
+    if(!/^(?:[1-9][mps]|[1-7]z)$/.test(body.tile)||handVisual.tiles.length>=5)throw new Error('Допустимо до пяти стандартных индикаторов дор.');
+    handVisual.tiles.push(body.tile);
+  }else if(body.type==='dora-remove'){
+    if(!Number.isInteger(body.index)||body.index<0||body.index>=handVisual.tiles.length)throw new Error('Индикатор не найден.');
+    handVisual.tiles.splice(body.index,1);
+  }else handVisual.tiles=[];
+}
+
 async function command(body){
   switch(body.type){
-    case 'show': {const key=body.key;if(!['vs','result','penalty','standings','tables'].includes(key))throw new Error('Неизвестная врезка');if(body.target==='preview'){if(key==='standings')await refreshRatings();if(key==='tables')await refreshTables();engine.preview(key,body.resultId);break;}if(key==='result'||key==='penalty'){const item=body.resultId!=null?Number(body.resultId):key==='result'?engine.current?.pendingEvents.find(e=>e.kind==='result')?.id??engine.current?.resultCache.filter(e=>e.valid).at(-1)?.id:engine.current?.pendingEvents.find(e=>e.kind==='penalty')?.id;if(item==null)throw new Error('Нет доступного события');await showEvent(item,!engine.queueEvent(item),Boolean(body.allowCached));}else await changeProgram(engine.prepare(key));break;}
+    case 'show': {const key=body.key;if(key==='riichi'){
+      const id=Number(body.playerId);
+      if(state.ruleset!=='riichi'||!handVisual.key||!engine.authoritativeGameState.players.some(p=>p.id===id))throw new Error('Выберите игрока текущей раздачи.');
+      if(body.target==='preview')engine.preview(key,id);
+      else await changeProgram(engine.prepare(key,id));
+      break;
+    }if(!['vs','result','penalty','standings','tables'].includes(key))throw new Error('Неизвестная врезка');if(body.target==='preview'){if(state.ruleset==='mcr'||provider===demo){if(key==='standings')await refreshRatings();if(key==='tables')await refreshTables();}else if(key==='standings'&&!ratingsAt){await refreshRatings();}engine.preview(key,body.resultId);break;}if(key==='result'||key==='penalty'){const item=body.resultId!=null?Number(body.resultId):key==='result'?engine.current?.pendingEvents.find(e=>e.kind==='result')?.id??engine.current?.resultCache.filter(e=>e.valid).at(-1)?.id:engine.current?.pendingEvents.find(e=>e.kind==='penalty')?.id;if(item==null)throw new Error('Нет доступного события');await showEvent(item,!engine.queueEvent(item),Boolean(body.allowCached));}else await changeProgram(engine.prepare(key));break;}
     case 'show-next': {const item=engine.current?.pendingEvents[0];if(!item)throw new Error('Очередь пуста');await showEvent(item.id);break;}
     case 'hide': if(body.target==='preview')engine.previewState={type:null,eventId:null,commandId:++engine.nextCommand};else await changeProgram(null);break;
     case 'exit-complete': if(body.target==='program')await finishExit(Number(body.commandId));break;
@@ -383,12 +438,13 @@ async function command(body){
     }
     case 'reset-portraits': state.portraits={};for(const key of Object.keys(portraitFlips))delete portraitFlips[key];break;
     case 'scroll': if(!state.scroll[body.key])throw new Error('Неизвестная панель');state.scroll[body.key]={paused:Boolean(body.paused),position:Number(body.position)||0};break;
-    case 'mode': if(body.mode!=='demo')throw new Error('Для Live используйте вход в MaCRa.');await switchToDemo();break;
-    case 'connect': await connectLive(body);break;
+    case 'mode': if(body.mode!=='demo')throw new Error('Для Live используйте вход в MaCRa.');await switchToDemo(body.ruleset);break;
+    case 'riichi-mark': case 'dora-add': case 'dora-remove': case 'dora-clear': setRiichiVisual(body);break;
+    case 'connect': case 'connect-pantheon': await connectLive(body);break;
     case 'event': await chooseLiveEvent(body.eventId);break;
     case 'schedule': importSchedule(body.schedule);break;
-    case 'simulate': if(provider!==demo)throw new Error('Симуляция доступна только в Demo');if(body.action==='disconnect')demoDisconnected=true;else if(body.action==='reconnect')demoDisconnected=false;else if(body.action==='correct'){demo.action(state.gameId,'undo');demo.action(state.gameId,'self');}else if(body.action==='reseat'){const players=engine.broadcastGameState?.players||[];if(players.length===4){const mapping=players.map((p,i)=>state.seatMap[`${engine.key}:${i}`]||p.id);mapping.unshift(mapping.pop());mapping.forEach((id,i)=>state.seatMap[`${engine.key}:${i}`]=id);}}else if(body.action==='undo-result'||body.action==='undo-penalty'){const last=demo.data.games.find(g=>g.id===state.gameId)?.entries.at(-1);const penalty=['penalty','false mahjong'].includes(last?.outcome);if(!last||penalty!==(body.action==='undo-penalty'))throw new Error('Последнее событие имеет другой тип');demo.action(state.gameId,'undo');}else if(body.action==='next-round'){demo.nextRound();state.manualRound=demo.data.round;state.gameId=null;await loadEventsAndGames();}else if(body.action==='start-round'){const current=demo.data.games.find(g=>g.id===state.gameId);if(current?.status==='ended'){const id=demo.newGame(state.gameId);await loadEventsAndGames();selectGame(id);}else demo.startRound();}else demo.action(state.gameId,body.action==='next'?'deal-in':body.action);retryAt=0;await refreshGame();break;
-    case 'auto-simulate': if(body.enabled&&provider!==demo)throw new Error('Симуляция доступна только в Demo');clearInterval(simulationTimer);state.simulating=Boolean(body.enabled);if(state.simulating)simulationTimer=setInterval(async()=>{for(const game of demo.listGames().games.filter(item=>item.status==='live'))demo.action(game.id,['deal-in','self','draw','penalty'][Math.floor(Math.random()*4)]);await refreshGame();},12000);break;
+    case 'simulate': if(provider!==demo)throw new Error('Симуляция доступна только в Demo');if(body.action==='disconnect')demoDisconnected=true;else if(body.action==='reconnect')demoDisconnected=false;else if(body.action==='correct'){demo.action(state.gameId,'undo');demo.action(state.gameId,demoRuleset==='riichi'?'tsumo':'self');}else if(body.action==='reseat'){const players=engine.broadcastGameState?.players||[];if(players.length===4){const mapping=players.map((p,i)=>state.seatMap[`${engine.key}:${i}`]||p.id);mapping.unshift(mapping.pop());mapping.forEach((id,i)=>state.seatMap[`${engine.key}:${i}`]=id);}}else if(demoRuleset==='riichi'&&body.action==='undo-result')demo.action(state.gameId,'undo');else if(body.action==='undo-result'||body.action==='undo-penalty'){const last=demo.data.games.find(g=>g.id===state.gameId)?.entries.at(-1);const penalty=['penalty','false mahjong'].includes(last?.outcome);if(!last||penalty!==(body.action==='undo-penalty'))throw new Error('Последнее событие имеет другой тип');demo.action(state.gameId,'undo');}else if(body.action==='next-round'){demo.nextRound();state.manualRound=demo.data.round;state.gameId=null;await loadEventsAndGames();}else if(body.action==='start-round'){const current=demo.data.games.find(g=>g.id===state.gameId);if(current?.status==='ended'){const id=demo.newGame(state.gameId);await loadEventsAndGames();selectGame(id);}else demo.startRound();}else demo.action(state.gameId,body.action==='next'?(demoRuleset==='riichi'?'ron':'deal-in'):body.action);retryAt=0;await refreshGame();break;
+    case 'auto-simulate': if(body.enabled&&provider!==demo)throw new Error('Симуляция доступна только в Demo');clearInterval(simulationTimer);state.simulating=Boolean(body.enabled);if(state.simulating)simulationTimer=setInterval(async()=>{for(const game of demo.listGames().games.filter(item=>item.status==='live'))demo.action(game.id,(demoRuleset==='riichi'?['ron','tsumo','draw','chombo']:['deal-in','self','draw','penalty'])[Math.floor(Math.random()*4)]);await refreshGame();},12000);break;
     default:throw new Error('Неизвестная команда');
   }
   send();save();if(!['exit-complete','show','show-next'].includes(body.type))await processAuto();
@@ -397,6 +453,8 @@ const mime={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=u
 const publicFiles=new Map([
   ['/app.js','app.js'], ['/assets.js','assets.js'], ['/silhouettes.js','silhouettes.js'], ['/style.css','style.css'],
   ['/shared/graphics.js','shared/graphics.js'],
+  ['/layouts/riichi/index.js','layouts/riichi/index.js'], ['/layouts/riichi/layout.css','layouts/riichi/layout.css'],
+  ['/shared/program.js','shared/program.js'],
   ['/layouts/mcr/index.js','layouts/mcr/index.js'], ['/layouts/mcr/layout.css','layouts/mcr/layout.css'],
   ['/diagnostics','diagnostics.html'], ['/diagnostics.js','diagnostics.js'], ['/client.js','client.js']
 ]);
@@ -532,6 +590,7 @@ if(!stopping)server.listen(port,'127.0.0.1',async()=>{
     }
     const p=engine.programState;
     if(p.phase==='hidden')return;
+    if(state.ruleset==='riichi'&&p.type==='tables'&&!blocked.has('tables')&&now>=(sideRetries.get('tables')||0)&&now-tablesAt>=6000)await refreshTables();
     if(p.type==='standings'&&!blocked.has('ratings')&&now>=(sideRetries.get('ratings')||0)&&now-ratingsAt>=settings.standingsPoll*1000)await refreshRatings();
   },500);
 });

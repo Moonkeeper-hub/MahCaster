@@ -1,3 +1,4 @@
+import {createProgramRenderer} from '/shared/program.js';
 import {assets} from '/assets.js';
 import {silhouetteFor, silhouetteFlipped} from '/silhouettes.js';
 import {esc, score, image, windTile} from '/shared/graphics.js';
@@ -5,7 +6,8 @@ import {esc, score, image, windTile} from '/shared/graphics.js';
 const gameStatuses={created:'не начата',live:'в процессе',ended:'завершена'};
 
 export function createMcrLayout({app, seat, isPlayer, isRound, isPreview, isProgram, legacy, legacyType, command}) {
-  let state, priorPlayer=null, renderedId=null, renderedType=null, exitSent=null, currentMarkup='';
+  let state, priorPlayer=null;
+  const program=createProgramRenderer({app,isPreview,isProgram,legacy,legacyType,command});
 
   function portrait(player,side=null){
     const silhouette=silhouetteFor(state.portraits[player.id],player.seat,state.silhouettes);
@@ -85,19 +87,11 @@ export function createMcrLayout({app, seat, isPlayer, isRound, isPreview, isProg
     app.querySelector('span').textContent=state.handLabel;
   }
   const views={vs,standings,tables,result:id=>result(id),penalty:id=>result(id,true)};
-  function updateProgram(){let p=isPreview?state.previewState:state.programState;if(legacy){if(p.type!==legacyType)p={phase:'hidden',type:null,commandId:p.commandId};}if(isPreview)p={...p,phase:p.type?'visible':'hidden'};
-   if(!p.type||p.phase==='hidden'){app.innerHTML='';renderedId=null;renderedType=null;currentMarkup='';return;}
-   const next=views[p.type]?.(p.eventId)||'';
-   if(p.phase==='exiting'&&!isPreview){if(app.firstElementChild&&!app.firstElementChild.classList.contains('exit')){app.firstElementChild.classList.remove('enter');app.firstElementChild.classList.add('exit');}if(isProgram&&exitSent!==p.commandId){exitSent=p.commandId;const id=p.commandId;const transitionSpeed=p.type==='result'?state.settings.resultSpeed:p.type==='penalty'?state.settings.penaltySpeed:state.settings.speed;const delay=state.settings.animations?500/transitionSpeed:0;setTimeout(()=>command({type:'exit-complete',target:'program',commandId:id}),delay);}return;}
-   if(renderedId!==p.commandId||renderedType!==p.type||!app.firstElementChild){app.innerHTML=next;if(app.firstElementChild)app.firstElementChild.classList.add(p.phase==='entering'?'enter':'visible');renderedId=p.commandId;renderedType=p.type;currentMarkup=next;return;}
-   if(next!==currentMarkup){const scroll=app.querySelector('.scroll-window')?.scrollTop||0;app.innerHTML=next;app.firstElementChild?.classList.add('visible');if(app.querySelector('.scroll-window'))app.querySelector('.scroll-window').scrollTop=scroll;currentMarkup=next;}
-  }
-
   return {
     render(snapshot) {
       state=snapshot;
-      if(isPlayer)updatePlayer();else if(isRound)updateRound();else updateProgram();
+      if(isPlayer)updatePlayer();else if(isRound)updateRound();else program.render(state,views);
     },
-    reset() { renderedId=null; exitSent=null; }
+    reset() { clearTimeout(deltaTimer);priorPlayer=null;program.reset(); }
   };
 }

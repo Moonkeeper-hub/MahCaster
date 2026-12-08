@@ -99,6 +99,7 @@ function transportError(error) {
 
 export class MacraApiProvider {
   #cookie = new SessionCookie();
+  #lifecycle = new AbortController();
 
   constructor(input) {
     this.base = parseOrigin(input);
@@ -107,6 +108,8 @@ export class MacraApiProvider {
     this.totalBytes = 0;
     this.totalErrors = 0;
   }
+
+  cancel() { this.#lifecycle.abort();this.#cookie.clear(); }
 
   async #request(path, {body, validate = () => true} = {}) {
     const url = new URL(path, this.base);
@@ -119,7 +122,7 @@ export class MacraApiProvider {
       ms:0, at:Date.now(), failed:false, category:null, message:null, retryAt:null};
     try {
       const response = await fetch(url, {method, headers, body:body === undefined ? undefined : JSON.stringify(body),
-        redirect:'manual', signal:AbortSignal.timeout(8000)});
+        redirect:'manual', signal:AbortSignal.any([this.#lifecycle.signal,AbortSignal.timeout(8000)])});
       metric.status = response.status;
       const type = response.headers.get('content-type')?.split(';')[0].trim().toLowerCase();
       metric.contentType = type && /^[a-z0-9!#$&^_.+-]+\/[a-z0-9!#$&^_.+-]+$/.test(type) ? type.slice(0,100) : null;

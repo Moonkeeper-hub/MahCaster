@@ -1,3 +1,4 @@
+import {riichiOutcomes} from './riichi.js';
 const RESULTS = new Set(['deal-in', 'self', 'draw']);
 const copy = value => structuredClone(value);
 
@@ -23,6 +24,14 @@ export class BroadcastState {
     this.authoritativeGameState = null;
     this.programState = { phase: 'hidden', type: null, commandId: ++this.nextCommand };
     this.pendingSync = false;
+  }
+  clear() {
+    this.key=null;
+    this.authoritativeGameState=null;
+    this.broadcastGameState=null;
+    this.vsSnapshot=null;
+    this.pendingSync=false;
+    this.programState={phase:'hidden',type:null,commandId:++this.nextCommand};
   }
   get current() { return this.games[this.key]; }
   fixTourSnapshot(metadata) {
@@ -55,7 +64,8 @@ export class BroadcastState {
       const prior = slot.technicalEventState[id];
       if (!prior || prior.signature !== signature || !prior.valid) {
         const snapshot = { ...copy(entry), tournamentId: eventId, gameId: game.id, physicalSeats:copy(metadata.physicalSeats||game.players.map(p=>p.id)), valid: true };
-        const kind = ['penalty','false mahjong'].includes(entry.outcome) ? 'penalty' : RESULTS.has(entry.outcome) ? 'result' : null;
+        const kind = game.ruleset==='riichi' ? (riichiOutcomes.has(entry.outcome)?'result':null) :
+          ['penalty','false mahjong'].includes(entry.outcome) ? 'penalty' : RESULTS.has(entry.outcome) ? 'result' : null;
         slot.technicalEventState[id] = { signature, valid: true, sequence: entry.sequence, kind };
         if (kind === 'result') {
           const index = slot.resultCache.findIndex(value => value.id === entry.id);
