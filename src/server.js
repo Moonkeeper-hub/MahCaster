@@ -36,7 +36,16 @@ const state={mode:'demo',ruleset:demoRuleset,provider:'demo',connection:'demo',e
 let setupAttempt=0;
 const newSetup = () => ({provider:null,attempt:++setupAttempt,stage:'disconnected',error:null,events:[],eventId:null,games:[],restoreGameId:null,scheduleRevision:0});
 let liveSetup = newSetup();
-const portraitFlips=saved.portraitFlips||{};
+let portraitFlips=saved.portraitFlips||{};
+const mcrAssignments={comments:state.comments,portraits:state.portraits,portraitFlips};
+const riichiAssignments=saved.riichiAssignments??{};
+function useAssignments(namespace=null){
+  const settings=namespace?(riichiAssignments[namespace]??={comments:{},portraits:{},portraitFlips:{}}):mcrAssignments;
+  state.comments=settings.comments;
+  state.portraits=settings.portraits;
+  portraitFlips=settings.portraitFlips;
+}
+useAssignments(demoRuleset==='riichi'?'demo':null);
 const liveSelections=saved.liveSelections || {};
 const liveSchedules=saved.liveSchedules || {};
 const liveTourRatings=saved.liveTourRatings || {};
@@ -52,7 +61,8 @@ function save(){
   if(provider===demo)demoSelections[demoRuleset]={gameId:state.gameId,round:state.manualRound,table:state.manualTable};
   const snapshot={demo:demos.mcr.data,riichiDemo:demos.riichi.data,demoRuleset,riichiDemoSelection:demoSelections.riichi,engine:{games:engine.games},settings,stateVersion:4,macraUrl:state.macraUrl,pantheonUrls:state.pantheonUrls,liveSelections,liveSchedules,liveTourRatings,
     demoGameId:demoSelections.mcr.gameId,demoRound:demoSelections.mcr.round,demoTable:demoSelections.mcr.table,
-    comments:state.comments,penaltyComments:state.penaltyComments,portraits:state.portraits,portraitFlips,seatMap:state.seatMap};
+    comments:mcrAssignments.comments,penaltyComments:state.penaltyComments,portraits:mcrAssignments.portraits,
+    portraitFlips:mcrAssignments.portraitFlips,riichiAssignments,seatMap:state.seatMap};
   savePromise=savePromise.then(async()=>{await mkdir(path.dirname(dataFile),{recursive:true});const tmp=dataFile+'.tmp';await writeFile(tmp,JSON.stringify(snapshot));await rename(tmp,dataFile);}).catch(e=>console.error('Не удалось сохранить состояние:',e.message));
 }
 function diagnostics(){
@@ -303,6 +313,7 @@ async function applyLiveGame(body){
     activeGeneration++;
     if(provider!==candidate.api)provider.cancel?.();
     provider=candidate.api;
+    useAssignments(ruleset==='riichi'?candidate.namespace+':'+eventId:null);
     activeSchedule=liveSchedules[scheduleKey(candidate,eventId)]||null;
     const event=liveSetup.events.find(item=>item.id===eventId);
     activePreTour=ruleset==='mcr'?preTourRating(candidate,event,activeSchedule,round):null;
@@ -333,6 +344,7 @@ async function switchToDemo(ruleset=demoRuleset){
   demoRuleset=ruleset;
   demo=demos[ruleset];
   const demoSelection=demoSelections[ruleset];
+  useAssignments(ruleset==='riichi'?'demo':null);
   clearTimers();clearInterval(simulationTimer);transitionSerial++;plateTransitionPending=false;
   activeGeneration++;
   provider=demo;
@@ -436,7 +448,7 @@ async function command(body){
       else delete portraitFlips[playerId];
       break;
     }
-    case 'reset-portraits': state.portraits={};for(const key of Object.keys(portraitFlips))delete portraitFlips[key];break;
+    case 'reset-portraits': for(const key of Object.keys(state.portraits))delete state.portraits[key];for(const key of Object.keys(portraitFlips))delete portraitFlips[key];break;
     case 'scroll': if(!state.scroll[body.key])throw new Error('Неизвестная панель');state.scroll[body.key]={paused:Boolean(body.paused),position:Number(body.position)||0};break;
     case 'mode': if(body.mode!=='demo')throw new Error('Для Live используйте вход в MaCRa.');await switchToDemo(body.ruleset);break;
     case 'riichi-mark': case 'dora-add': case 'dora-remove': case 'dora-clear': setRiichiVisual(body);break;

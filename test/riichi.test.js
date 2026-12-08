@@ -80,11 +80,15 @@ test('one server switches MCR and Riichi sources and keeps manual marks and tile
     }
     const original=await state();
     assert.equal(original.ruleset,'mcr');
+    const mcrPlayer=original.game.players[0].id;
+    await post({type:'comment',playerId:mcrPlayer,value:'MCR only'});
     for(let i=0;i<3;i++){
       await post({type:'mode',mode:'demo',ruleset:'riichi'});
       const initial=await state(),id=initial.game.players[0].id;
       assert.equal(initial.ruleset,'riichi');
       assert.notEqual(initial.gameKey,original.gameKey);
+      assert.equal(initial.comments[mcrPlayer],i===0?undefined:'Riichi only');
+      await post({type:'comment',playerId:mcrPlayer,value:'Riichi only'});
       await post({type:'riichi-mark',playerId:id,value:true});
       await post({type:'riichi-mark',playerId:id,value:true});
       for(let n=0;n<5;n++)await post({type:'dora-add',tile:'1p'});
@@ -107,6 +111,7 @@ test('one server switches MCR and Riichi sources and keeps manual marks and tile
       const mcr=await state();
       assert.equal(mcr.gameKey,original.gameKey);
       assert.equal(mcr.ruleset,'mcr');
+      assert.equal(mcr.comments[mcrPlayer],'MCR only');
       assert.equal(mcr.riichiVisual,null);
       assert.equal(mcr.previewState.type,null);
       assert.deepEqual(mcr.pendingEvents,original.pendingEvents);

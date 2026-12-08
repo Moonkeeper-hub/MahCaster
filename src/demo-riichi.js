@@ -68,7 +68,7 @@ export class RiichiDemoProvider {
 
   event() { return [{id:1,name:title,type:'tournament',visibility:'public'}]; }
   ratings() {
-    return {ratings:names.map((name,i)=>({player_id:i+1,name,rank:i+1,tp:Math.round((342.5-i*16.8)*10)/10,games:4})),below_minimum:[]};
+    return {ratings:names.map((name,i)=>({player_id:i+1,name,rank:i+1,tp:Math.round((342.5-i*16.8)*10)/10,averageTournamentPoints:Math.round((342.5-i*16.8)*25)/100,games:4})),below_minimum:[]};
   }
   listGames(all=false) {
     return {games:this.data.games.filter(g=>all===true||g.turn===this.data.round).map(g=>{

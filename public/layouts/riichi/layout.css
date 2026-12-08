@@ -121,3 +121,5 @@
 @media (prefers-reduced-motion:reduce) {
   :where(body[data-layout="riichi"]) * {animation-duration:0s!important;transition-duration:0s!important}
 }
+
+:where(body[data-layout="riichi"]) .ri-wins[data-winners="1"] .ri-yaku ul.ri-yaku-long {columns:3;font-size:18px}

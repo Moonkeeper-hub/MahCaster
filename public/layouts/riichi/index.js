@@ -87,7 +87,7 @@ export function createRiichiLayout(context) {
       '<div class="scroll-window ri-viewport" data-scroll="standings">'+
       rows.map(row=>'<div class="ri-rating-row"><strong>'+esc(row.rank??'—')+' · '+esc(row.name)+'</strong><span>'+
         numeric(row.games)+'</span><span>'+numeric(row.tp)+'</span><span>'+
-        numeric(Number.isFinite(row.games)&&row.games>0&&Number.isFinite(row.tp)?Math.round(row.tp*100/row.games)/100:null)+'</span></div>').join('')+
+        numeric(row.averageTournamentPoints)+'</span></div>').join('')+
       (rows.length?'':'<p class="ri-empty">Рейтинг пока недоступен</p>')+'</div></section>';
   }
   function tables(state) {
@@ -126,7 +126,7 @@ export function createRiichiLayout(context) {
         '<div><h2>'+esc(name(win.winner))+'</h2><p>'+points.join(' · ')+'</p>'+
         (win.open!=null?'<small>'+(win.open?'Открытая рука':'Закрытая рука')+'</small>':'')+
         '<ul class="ri-transfers">'+transfers(payments.direct?.filter(row=>row.to===win.winner))+'</ul></div></div>'+
-        (yaku(win)?'<div class="ri-yaku"><h3>Яку</h3><ul>'+yaku(win)+'</ul></div>':'')+
+        (yaku(win)?'<div class="ri-yaku"><h3>Яку</h3><ul'+(win.yaku.length>18?' class="ri-yaku-long"':'')+'>'+yaku(win)+'</ul></div>':'')+
         (bonus(win)?'<p class="ri-bonus">'+esc(bonus(win))+'</p>':'')+'</article>';
     });
     const details=[
@@ -139,7 +139,7 @@ export function createRiichiLayout(context) {
       '<header><span>'+esc(lettering&&result.outcome!=='multiron'?'Раздача':outcome)+' <small>'+esc(result.round??'')+'</small></span>'+
       (lettering?image(lettering,'ri-lettering',outcome):'')+'</header>'+
       '<div class="ri-result-content">'+(details.length?'<div class="ri-result-detail">'+details.map(text=>'<span>'+esc(text)+'</span>').join('')+'</div>':'')+
-      (cards.length?'<div class="ri-wins" style="--winners:'+cards.length+'">'+cards.join('')+'</div>':'')+
+      (cards.length?'<div class="ri-wins" data-winners="'+cards.length+'" style="--winners:'+cards.length+'">'+cards.join('')+'</div>':'')+
       ((!cards.length&&payments.direct?.length)||payments.honba?.length||payments.riichi?.length?
       '<div class="ri-extra">'+(!cards.length&&payments.direct?.length?'<div>Выплаты<ul>'+transfers(payments.direct)+'</ul></div>':'')+
       (payments.honba?.length?'<div>Хонба<ul>'+transfers(payments.honba)+'</ul></div>':'')+
