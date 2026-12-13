@@ -8,13 +8,13 @@ function characterPortrait(person) {
 }
 
 function playerCard(theme, card, index, cards) {
-  const statistics = card.statistics.map(({label,value}) => cards
+  const statistics = card.statistics.filter(({value})=>theme.visual?.missingStats!=='hide'||(value!=null&&value!=='—')).map(({label,value}) => cards
     ? `<div class="vs-stat"><span>${esc(label)}</span><b>${esc(value)}</b></div>`
     : esc(label) + ': ' + esc(value)).join(cards ? '' : ' · ');
   const comment = card.comment ? `<span title="${esc(card.comment)}">${esc(card.comment)}</span>` : '';
   return `<article class="vs-player side-${index}" style="--seat:${index}">
     ${card.rank == null ? '' : `<span class="vs-rank">${esc(card.rank)}</span>`}
-    ${characterPortrait(card.portrait)}
+    ${theme.visual?.portraits===false?windBadge(theme,card.wind,'feature-wind'):characterPortrait(card.portrait)}
     <div class="vs-info"><div class="black-ribbon">${windBadge(theme,card.wind)}${rankBadge(card.place)}
     <strong title="${esc(card.name)}">${esc(card.name)}</strong></div>
     ${statistics || comment ? `<div class="cream-ribbon">${statistics}${comment}</div>` : ''}</div></article>`;
@@ -27,7 +27,7 @@ export function versusScreen(theme, view, layout) {
     ${view.cards.map((card,index) => playerCard(theme,card,index,cards)).join('')}</div>
     ${cards ? '' : artwork(theme,'decoration.cloud','vs-cloud')}
     <div class="vs-heading">${esc(view.tournament)}<br>ТУР ${esc(view.round??'—')} / СТОЛ ${esc(view.table??'—')}</div>
-    ${artwork(theme,'versus.lettering','vs-mark','VS')}</section>`;
+    ${artwork(theme,'versus.lettering','vs-mark','VS')||'<span class="vs-mark">VS</span>'}</section>`;
 }
 
 function scoreDeltaPanel(theme, rows) {
@@ -59,27 +59,38 @@ export function resultScreen(theme, view, callout = false) {
   const expanded = winners.length || payments.length;
   const multiple = winners.length > 1;
   const lettering = artwork(theme,view.lettering,'result-lettering',view.label) || `<b>${esc(view.label)}</b>`;
+  const portraits=theme.visual?.portraits!==false;
+  const lines=theme.visual?.resultLines==='blocks' ? (view.lines??[]).map((text,index)=>
+    `<div class="result-line${index===0&&view.discard?' discard':''}">${esc(text)}</div>`).join('') :
+    (view.lines??[]).map(esc).join('<br>');
   return `<section class="result-card ${view.gold?'gold':''} ${view.penalty?'penalty':''}
-    ${expanded?'result-expanded':''} ${multiple?'result-multiple':''} ${callout?'result-callout':''}">
+    ${expanded?'result-expanded':''} ${multiple?'result-multiple':''} ${callout?'result-callout':''}${view.draw?' result-draw':''}">
     ${view.title ? `<header>${esc(view.title)} <small>${esc(view.round)}</small></header>` : ''}
     <div class="result-main${view.person && !multiple ? '' : ' result-no-portrait'}">
-    ${multiple ? '' : characterPortrait(view.person?.portrait)}
+    ${multiple||!portraits ? '' : characterPortrait(view.person?.portrait)}
     <div class="result-title">${lettering}<p>${multiple ? '' : esc(view.person?.name)}</p></div>
-    <div class="result-value">${(view.lines ?? []).map(esc).join('<br>')}</div></div>
+    <div class="result-value">${lines}</div></div>
     ${expanded ? `<div class="result-details">
-      ${winners.length ? `<div class="result-winners" style="--winners:${winners.length}">${winners.map(win=>winnerDetails(win,multiple)).join('')}</div>` : ''}
+      ${winners.length ? `<div class="result-winners" style="--winners:${winners.length}">${winners.map(win=>winnerDetails(portraits?win:{...win,portrait:null},multiple)).join('')}</div>` : ''}
       ${payments.length ? `<div class="result-payments">${payments.map(([label,rows])=>`<div><b>${esc(label)}</b>${paymentList(rows)}</div>`).join('')}</div>` : ''}
       </div>` : ''}
     ${scoreDeltaPanel(theme,view.scores)}</section>`;
 }
 
-export function standingsTable(view) {
+export function standingsTable(view, theme) {
   const cells = values => values.map(value => '<span>' + esc(value ?? '—') + '</span>').join('');
+  const rowCells = row => {
+    if (!theme?.visual?.rankBadge) return cells(row.cells);
+    const leader = /^1(?:$|[^0-9])/.test(String(row.rank));
+    const rank = '<span class="seat-number'+(leader?' lead-rank':'')+'">'+esc(row.rank??'—')+'</span>';
+    const name = view.splitIdentity ? '' : '<span>'+esc(row.name)+'</span>';
+    return '<span class="standing-identity">'+rank+name+'</span>'+cells(row.cells.slice(1));
+  };
   const columnClass = view.splitIdentity ? 'split-identity' : '';
   return `<section class="panel leaderboard ${columnClass}"><header>ТУРНИРНАЯ ТАБЛИЦА</header>
     <div class="column-head">${cells(view.columns)}</div><div class="scroll-window" data-scroll="standings"><div>
     ${view.rows.map((row,index)=>`<div class="standing-row ${row.selected?'selected':''}" style="--i:${Math.min(index,12)}">
-      ${cells(row.cells)}</div>`).join('')}</div></div></section>`;
+      ${rowCells(row)}</div>`).join('')}</div></div></section>`;
 }
 
 export function otherTablesScreen(view) {

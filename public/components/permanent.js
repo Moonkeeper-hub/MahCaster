@@ -17,7 +17,7 @@ const pulse = [{opacity:.45},{opacity:1}];
 export function createPlayerPlate(app, theme, motion) {
   app.innerHTML = `<div class="player-plate"><div class="player-wind"></div><div class="player-reveal">
     <div class="player-strip"><span class="seat-number"></span><strong></strong><span class="delta"></span>
-    <span class="player-score"></span><div class="accent-strip">${artwork(theme,'riichi.stick','accent-stick','Риичи')}<span></span></div></div></div></div>`;
+    <span class="player-score"></span><div class="accent-strip">${artwork(theme,'riichi.stick','accent-stick','Риичи')}<span></span>${theme.visual?.riichiLabel?'<b class="declaration-label">РИИЧИ</b>':''}</div></div></div></div>`;
   const root = app.firstElementChild, wind = root.querySelector('.player-wind');
   const rank = root.querySelector('.seat-number'), name = root.querySelector('strong');
   const points = root.querySelector('.player-score'), delta = root.querySelector('.delta');
@@ -39,6 +39,7 @@ export function createPlayerPlate(app, theme, motion) {
         name.title = player.name;
         text(name, player.name);
         text(rank, player.rank);
+        root.classList.toggle('leader',player.rank===1);
         text(points, absoluteScore(player.score));
         if (samePlayer && prior.rank !== player.rank) motion.update(rank, pulse, update);
         if (samePlayer && prior.score !== player.score && prior.score != null && player.score != null) {

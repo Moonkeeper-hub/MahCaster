@@ -1,7 +1,7 @@
 const app=document.querySelector('#app');
 import {riichiControls} from '/riichi-controls.js';
 import {createRenderer} from '/shared/rendering.js';
-import {applyTheme,getTheme,missingAssets,versusLayouts} from '/shared/theme-registry.js';
+import {applyTheme,getTheme,missingAssets,themes,versusLayouts} from '/shared/theme-registry.js';
 import {esc, score, windTile} from '/shared/graphics.js';
 import {postJson, subscribe} from './client.js';
 import {silhouetteFor} from '/silhouettes.js';
@@ -159,7 +159,8 @@ function control(){const p=state.programState,q=state.pendingEvents,players=stat
 function appearanceControls(){
   const theme=getTheme(state.settings.theme);
   const players=state.broadcastGameState?.players??[];
-  return `<summary>Оформление</summary><section><p>Тема · ${esc(theme.name)}</p><label>Компоновка VS
+  return `<summary>Оформление</summary><section><label>Тема <select id="theme-choice">${Object.values(themes).map(item=>'<option value="'+item.id+'" '+((state.pendingTheme??theme.id)===item.id?'selected':'')+'>'+esc(item.name)+'</option>').join('')}</select></label>
+  ${state.pendingTheme?'<p role="status">'+esc(getTheme(state.pendingTheme).name)+' после завершения врезки</p>':''}<label>Компоновка VS
   <select id="vs-layout">${theme.layouts.map(key=>'<option value="'+key+'" '+(state.settings.vsLayout===key?'selected':'')+'>'+esc(versusLayouts[key])+'</option>').join('')}</select></label>
   ${theme.layouts.map(key=>'<a class="layout-preview" href="/preview?layout='+key+'" target="mahcaster-layout-preview">'+esc(versusLayouts[key])+' · Preview</a>').join('')}
   ${players.map(p=>'<label class="player-comment">'+esc(p.name)+' <input data-comment="'+esc(p.id)+'" value="'+esc(state.comments[p.id]??'')+'" placeholder="Комментарий"></label>').join('')}</section>`;
@@ -199,7 +200,7 @@ async function importSchedule(){
   }
   await command({type:'schedule',schedule});
 }
-app.addEventListener('change',e=>{const el=e.target;if(el.id==='vs-layout'){el.blur();command({type:'settings',values:{vsLayout:el.value}});}if(el.dataset.comment)command({type:'comment',playerId:el.dataset.comment,value:el.value});if(el.dataset.penaltyComment)command({type:'penalty-comment',id:el.dataset.penaltyComment,value:el.value});if(el.dataset.riichiMark)command({type:'riichi-mark',playerId:el.dataset.riichiMark,value:el.checked});if(el.dataset.portraitFlip)command({type:'portrait-flip',playerId:el.dataset.portraitFlip,value:el.checked});if(el.dataset.portrait)command({type:'portrait',playerId:el.dataset.portrait,value:el.value});if(el.dataset.seat)command({type:'seat',seat:Number(el.dataset.seat),playerId:el.value});if(el.id==='event'&&el.value){el.blur();command({type:'event',eventId:el.value});}if(el.id==='simulate-auto')command({type:'auto-simulate',enabled:el.checked});});
+app.addEventListener('change',e=>{const el=e.target;if(el.id==='theme-choice'){el.blur();command({type:'settings',values:{theme:el.value}});}if(el.id==='vs-layout'){el.blur();command({type:'settings',values:{vsLayout:el.value}});}if(el.dataset.comment)command({type:'comment',playerId:el.dataset.comment,value:el.value});if(el.dataset.penaltyComment)command({type:'penalty-comment',id:el.dataset.penaltyComment,value:el.value});if(el.dataset.riichiMark)command({type:'riichi-mark',playerId:el.dataset.riichiMark,value:el.checked});if(el.dataset.portraitFlip)command({type:'portrait-flip',playerId:el.dataset.portraitFlip,value:el.checked});if(el.dataset.portrait)command({type:'portrait',playerId:el.dataset.portrait,value:el.value});if(el.dataset.seat)command({type:'seat',seat:Number(el.dataset.seat),playerId:el.value});if(el.id==='event'&&el.value){el.blur();command({type:'event',eventId:el.value});}if(el.id==='simulate-auto')command({type:'auto-simulate',enabled:el.checked});});
 app.addEventListener('pointerdown',()=>{pointerActive=true;});
 function releasePointer(){pointerActive=false;if(renderPending)setTimeout(drawControl,0);}
 window.addEventListener('pointerup',releasePointer);
@@ -210,18 +211,44 @@ app.addEventListener('click',async e=>{const d=e.target.closest('button')?.datas
 subscribe(snapshot=>{
  const restarted=state && snapshot.instanceId!==state.instanceId;
  const theme=getTheme(snapshot.settings.theme);
- if(restarted || snapshot.ruleset!==state?.ruleset || activeTheme!==theme){
+ const themeChanged=activeTheme!==theme;
+ if(themeChanged){applyTheme(document,theme);activeTheme=theme;}
+ if(restarted || snapshot.ruleset!==state?.ruleset || themeChanged){
    renderer?.reset();
    renderer=operator ? null : createRenderer(geometry,theme);
    lastPositions={};
  }
- if(activeTheme!==theme){applyTheme(document,theme);activeTheme=theme;}
  state=snapshot;
  const kind=(isPreview?state.previewState:state.programState).type;
  const speed=kind==='result'?state.settings.resultSpeed:kind==='penalty'?state.settings.penaltySpeed:state.settings.speed;
  document.documentElement.style.setProperty('--speed',state.settings.animations?1/speed:0);
  document.documentElement.style.setProperty('--compact-speed',state.settings.animations?1/state.settings.speed:0);
- if(!operator)renderer.render(snapshot,previewLayout);
+ if(!operator){
+   renderer.render(snapshot,previewLayout);
+   cancelAnimationFrame(scrollFrame);
+   updateScroll();
+ }
  else{clearTimeout(controlTimer);controlTimer=setTimeout(drawControl,30);}
 }, status=>{if(connection!==status || status==='connecting'){connection=status;showStatus();}});
-let lastTime=performance.now();function tick(now){const dt=Math.min((now-lastTime)/1000,.1);lastTime=now;const el=app.querySelector('.scroll-window');if(el&&state){const key=el.dataset.scroll,setting=state.scroll[key];if(lastPositions[key]!==setting.position){el.scrollTop=setting.position;lastPositions[key]=setting.position;}if(!setting.paused){el.scrollTop+=(key==='standings'?state.settings.standingsScrollSpeed:state.settings.tablesScrollSpeed)*dt;if(el.scrollTop>=el.scrollHeight-el.clientHeight)el.scrollTop=0;}}requestAnimationFrame(tick);}requestAnimationFrame(tick);
+let scrollFrame=0,lastScrollTime,scrollElement;
+function updateScroll(now){
+  scrollFrame=0;
+  const element=app.querySelector('.scroll-window');
+  if(!element||!state){scrollElement=null;return;}
+  const key=element.dataset.scroll;
+  const setting=state.scroll[key];
+  if(scrollElement!==element||lastPositions[key]!==setting.position){
+    element.scrollTop=setting.position;
+    lastPositions[key]=setting.position;
+  }
+  scrollElement=element;
+  if(setting.paused||element.closest('.exit')||element.scrollHeight<=element.clientHeight)return;
+  if(now!=null&&lastScrollTime!=null){
+    const elapsed=Math.min((now-lastScrollTime)/1000,.1);
+    const speed=key==='standings'?state.settings.standingsScrollSpeed:state.settings.tablesScrollSpeed;
+    element.scrollTop+=speed*elapsed;
+    if(element.scrollTop>=element.scrollHeight-element.clientHeight)element.scrollTop=0;
+  }
+  lastScrollTime=now;
+  scrollFrame=requestAnimationFrame(updateScroll);
+}

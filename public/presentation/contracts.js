@@ -65,6 +65,8 @@ export function standings(state, columns, values, {splitIdentity = false} = {}) 
     columns, splitIdentity,
     rows: ratingRows(state.ratings).map(row => ({
       selected: players.has(row.player_id),
+      rank: splitIdentity ? row.ratingPlace ?? row.rank : row.rank,
+      name: row.name,
       cells: [...(splitIdentity ? [row.ratingPlace ?? row.rank, row.name] : [`${row.rank ?? '—'}   ${row.name}`]), ...values(row)],
     })),
   };

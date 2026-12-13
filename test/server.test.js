@@ -28,12 +28,21 @@ test('эфирная очередь сохраняет плашки до зав�
   try{
     let start;for(let i=0;i<30;i++){try{start=await state();break;}catch{await sleep(100);}}assert.ok(start);
     assert.equal(start.games.length,8);assert.equal(start.ratings.ratings.length,0);assert.equal(start.platesVisible,true);
+    assert.equal(start.settings.theme,'manga');
     await command({type:'show',target:'preview',key:'vs'});assert.equal((await state()).platesVisible,true);
+    await command({type:'settings',values:{theme:'sport',vsLayout:'player-cards'}});
+    assert.equal((await state()).settings.theme,'sport');
     const initial=start.broadcastGameState.players.map(p=>p.score);
     await command({type:'simulate',action:'deal-in'});let s=await state();assert.equal(s.pendingEvents.length,1);assert.deepEqual(s.broadcastGameState.players.map(p=>p.score),initial);
     await command({type:'show-next'});s=await state();assert.equal(s.programState.type,'result');assert.equal(s.platesVisible,false);
     await command({type:'simulate',action:'penalty'});s=await state();assert.equal(s.pendingEvents.length,2);assert.equal(s.resultCache.length,1);assert.deepEqual(s.broadcastGameState.players.map(p=>p.score),initial);
+    const queued=s.pendingEvents.map(event=>event.id);
+    await command({type:'settings',values:{theme:'manga'}});
+    s=await state();assert.equal(s.settings.theme,'sport');assert.equal(s.pendingTheme,'manga');
+    assert.deepEqual(s.pendingEvents.map(event=>event.id),queued);
     await command({type:'hide'});s=await state();assert.equal(s.programState.phase,'exiting');await command({type:'exit-complete',target:'program',commandId:s.programState.commandId});s=await state();assert.equal(s.programState.phase,'hidden');assert.equal(s.platesVisible,true);assert.equal(s.pendingEvents.length,1);assert.notDeepEqual(s.broadcastGameState.players.map(p=>p.score),initial);
+    assert.equal(s.settings.theme,'manga');assert.equal(s.pendingTheme,null);assert.equal(s.settings.vsLayout,'player-cards');
+    await command({type:'settings',values:{theme:'sport'}});
     const updatedScores=s.broadcastGameState.players.map(p=>p.score);await command({type:'show-next'});await command({type:'hide'});s=await state();await command({type:'exit-complete',target:'program',commandId:s.programState.commandId});s=await state();assert.equal(s.pendingEvents.length,0);assert.equal(s.resultCache.length,1);assert.deepEqual(s.broadcastGameState.players.map(p=>p.score),updatedScores);
     await command({type:'simulate',action:'penalty'});s=await state();assert.equal(s.pendingEvents.length,1);await command({type:'skip',id:s.pendingEvents[0].id});s=await state();assert.equal(s.pendingEvents.length,0);assert.equal(s.resultCache.length,1);
     const program=JSON.stringify(s.programState);await command({type:'show',target:'preview',key:'vs'});assert.equal(JSON.stringify((await state()).programState),program);

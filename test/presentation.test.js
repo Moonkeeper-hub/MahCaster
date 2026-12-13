@@ -56,6 +56,22 @@ test('Both adapters expose shared plate and round models with optional Riichi da
   assert.deepEqual(mcr.round(state),{label:'南3',indicators:[],honba:0,sticks:0});
 });
 
+test('Sport keeps both VS layouts and shares the sticks without importing Manga artwork',()=>{
+  const sport=getTheme('sport'), manga=getTheme('manga');
+  assert.deepEqual(sport.layouts,manga.layouts);
+  assert.equal(assetPath(sport,'honba.stick'),assetPath(manga,'honba.stick'));
+  assert.equal(assetPath(sport,'riichi.stick'),assetPath(manga,'riichi.stick'));
+  assert.equal(assetPath(sport,'round.cloud'),null);
+  for(const adapter of [mcr,riichi]){
+    for(const layout of sport.layouts){
+      const html=versusScreen(sport,adapter.vs(state),layout);
+      assert.match(html,/feature-wind/);
+      assert.match(html,/class="vs-mark">VS/);
+      assert.doesNotMatch(html,/portrait|<img|>—<\/b>/);
+    }
+  }
+});
+
 test('Shared VS cards preserve the frozen snapshot and keep Pantheon rating separate from game points',()=>{
   const m=mcr.vs(state), r=riichi.vs(state), theme=getTheme('manga');
   assert.equal(m.cards[0].comment,'Предтуровой комментарий');

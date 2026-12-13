@@ -33,7 +33,8 @@ function result(state, id, type) {
   const primary = winners[0] ?? person((event.offenders ?? [])[0] ?? event.loser);
   return {
     title: penalty ? label : event.outcome === 'multiron' || event.outcome === 'abort' ? label : 'РЕЗУЛЬТАТ РАЗДАЧИ',
-    label, lettering, penalty, gold: event.outcome === 'tsumo', round: event.round,
+    label, lettering, penalty, gold: event.outcome === 'tsumo', draw:['draw','abort'].includes(event.outcome),
+    discard:!penalty&&event.loser!=null, round: event.round,
     person: primary, winners,
     lines: [
       event.loser == null || penalty ? null : 'Дискард ' + name(event.loser),

@@ -26,7 +26,7 @@ export function createRenderer(context, theme) {
         {type:'vs',phase:'visible',commandId:'layout-preview'} : state.previewState;
       program.render({...state,previewState},{
         vs: () => versusScreen(theme,adapter.vs(state),layout),
-        standings: () => standingsTable(adapter.standings(state)),
+        standings: () => standingsTable(adapter.standings(state),theme),
         tables: () => otherTablesScreen(adapter.tables(state)),
         result: id => resultScreen(theme,adapter.result(state,id,'result')),
         penalty: id => resultScreen(theme,adapter.result(state,id,'penalty')),

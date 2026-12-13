@@ -17,7 +17,7 @@ function result(state, id, type) {
   const person = penalty ? loser : find(event.winner) ?? loser;
   const [lettering, label] = penalty ? ['result.penalty', 'ШТРАФ'] : outcomes[event.outcome] ?? [null, event.outcome];
   return {
-    penalty, gold: event.outcome === 'self', lettering, label, round: event.round,
+    penalty, gold: event.outcome === 'self', draw:event.outcome==='draw', discard:event.outcome==='deal-in', lettering, label, round: event.round,
     title: penalty ? 'ШТРАФ' : 'РЕЗУЛЬТАТ РАЗДАЧИ',
     person: person && {name: person.name, portrait: portrait(state, person)},
     lines: [

@@ -12,6 +12,7 @@ export function artwork(theme,key,cls='',alt=''){
 }
 
 const winds={東:'east',南:'south',西:'west',北:'north'};
-export function windBadge(theme,wind){
+export function windBadge(theme,wind,extra=''){
+  if(theme.visual?.winds==='glyph'&&Object.hasOwn(winds,wind))return `<span class="wind wind-glyph ${extra}">${esc(wind)}</span>`;
   return Object.hasOwn(winds,wind) ? artwork(theme,'wind.'+winds[wind],'wind',wind) : '';
 }
