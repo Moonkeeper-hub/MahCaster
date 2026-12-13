@@ -89,9 +89,9 @@ try{
     await until(async()=>await label()===text);
   }
   const {width,height,loaded,glyphs,agent}=await current();
-  assert.deepEqual([width,height,loaded,glyphs],[144,64,true,4]);
+  assert.deepEqual([width,height,loaded,glyphs],[144,54,true,4]);
   await command({type:'simulate',action:'finish'});
   await command({type:'sync'});
   await until(async()=>await label()===null);
-  console.log(`OBS CEF: ${expected.join(', ')}; 144×64; four distinct wind glyphs; hidden during Program and after finish; ${agent}`);
+  console.log(`OBS CEF: ${expected.join(', ')}; 144×54 round panel; four distinct wind glyphs; hidden during Program and after finish; ${agent}`);
 }finally{cef?.close();}

@@ -174,21 +174,18 @@
 :where(body[data-theme="manga"]) .vs-player .portrait{ z-index: 2; }
 :where(body[data-theme="manga"]) .vs-player .black-ribbon strong{ position: relative; top: -13px; line-height: 1.18; margin-right: 40px; }
 :where(body[data-theme="manga"]) .hand-plate{
-  position: relative;
-  width: 144px;
-  height: 64px;
-  color: #401922;
-  font: 800 29px/1 'Trebuchet MS', 'Meiryo', 'Yu Gothic', 'Microsoft YaHei', sans-serif;
-  font-variant-numeric: tabular-nums;
+  position:relative;z-index:2;
+  display:grid;place-items:center;
+  width:var(--manga-round-width);height:var(--manga-round-height);
+  color:#401922;background:var(--manga-paper);
+  border:3px double #936846;
+  font:900 36px/1 'Trebuchet MS','Meiryo','Yu Gothic','Microsoft YaHei',sans-serif;
+  font-variant-numeric:tabular-nums;
 }
-:where(body[data-theme="manga"]) .hand-plate img{ position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
-:where(body[data-theme="manga"]) .hand-plate span{
-  position: absolute;
-  top: 47%;
-  left: 34%;
-  transform: translate(-50%, -50%);
-  white-space: nowrap;
-  text-shadow: 0 0 3px #fff3d4, 0 0 4px #fff3d4;
+:where(body[data-theme="manga"]) .hand-plate span{white-space:nowrap;letter-spacing:.055em}
+:where(body[data-theme="manga"]) .round-cloud{
+  position:absolute;left:-3px;bottom:-12px;
+  width:var(--manga-round-decoration-width);height:22px;object-fit:contain;pointer-events:none;
 }
 
 :root {
@@ -203,8 +200,9 @@
   --manga-plate-width:640px;
   --manga-plate-height:110px;
   --manga-wind-size:84px;
-  --manga-cloud-width:144px;
-  --manga-cloud-height:64px;
+  --manga-round-width:144px;
+  --manga-round-height:54px;
+  --manga-round-decoration-width:46px;
   --manga-dora-width:47px;
   --manga-dora-height:62px;
   --manga-dora-gap:5px;
@@ -234,7 +232,7 @@
   width:var(--manga-plate-width);height:var(--manga-plate-height);padding-left:96px;animation:none;
 }
 :where(body[data-theme="manga"]) .player-strip strong{font:italic bold var(--manga-name-size) var(--manga-name-font);color:var(--manga-paper)}
-:where(body[data-theme="manga"]) .player-strip .player-score{font-size:var(--manga-score-size);width:144px;min-width:144px;padding-right:8px}
+:where(body[data-theme="manga"]) .player-strip .player-score{font-size:var(--manga-score-size);width:144px;min-width:144px;padding-right:8px;white-space:nowrap}
 .accent-strip{
   position:absolute;left:148px;right:150px;bottom:11px;height:17px;padding:0 10px;display:flex;gap:7px;align-items:center;
   background:linear-gradient(90deg,var(--manga-red),transparent);color:var(--manga-paper);font:bold 12px/1 var(--manga-name-font);
@@ -247,14 +245,13 @@
 .negative{color:var(--manga-negative)}
 
 .round-panel{
-  width:max-content;height:var(--manga-cloud-height);opacity:0;translate:0 -12px;
+  width:max-content;height:var(--manga-round-height);opacity:0;translate:0 -12px;
   transition:opacity calc(var(--compactExit) * var(--compact-speed)) var(--theme-easing),
     translate calc(var(--compactExit) * var(--compact-speed)) var(--theme-easing);
 }
 .round-panel[data-shown="true"]{opacity:1;translate:none;transition-duration:calc(var(--compact) * var(--compact-speed) * .65)}
-:where(body[data-theme="manga"]) .hand-plate{width:var(--manga-cloud-width);height:var(--manga-cloud-height);z-index:2}
 .dora-panel{
-  --tiles:0;position:absolute;top:0;left:var(--manga-cloud-width);width:0;height:calc(var(--manga-dora-height) + 10px);
+  --tiles:0;position:absolute;top:0;left:var(--manga-round-width);width:0;height:calc(var(--manga-dora-height) + 10px);
   overflow:hidden;background:var(--manga-ink) var(--asset-panel-title) center / 100% 100% no-repeat;
   transition:width calc(var(--compact) * var(--compact-speed)) var(--theme-easing);
 }
@@ -264,7 +261,7 @@
   width:var(--manga-dora-width);height:var(--manga-dora-height);object-fit:contain;
   padding:2px;background:var(--manga-paper);border:1px solid #c6a579;border-radius:4px;
 }
-.round-counters{display:flex;position:absolute;left:2px;top:calc(var(--manga-cloud-height) - 5px);gap:3px}
+.round-counters{display:flex;position:absolute;left:2px;top:calc(var(--manga-round-height) + 10px);gap:3px}
 .round-counter{
   display:flex;height:26px;gap:3px;align-items:center;padding:3px 4px;
   background:var(--manga-ink) var(--asset-panel-title) center / 100% 100% no-repeat;
@@ -275,18 +272,30 @@
 .round-counter[data-open="true"]{clip-path:inset(0);translate:none}
 .round-counter img{width:42px;height:13px;object-fit:contain}
 
+:where(body[data-theme="manga"]) .vs-screen.vs-player-cards{background:none;border-color:transparent}
+:where(body[data-theme="manga"]) .vs-player-cards::before,
+:where(body[data-theme="manga"]) .vs-player-cards.enter::after{content:none}
+:where(body[data-theme="manga"]) .vs-player-cards.exit{animation-name:fade-out!important}
 :where(body[data-theme="manga"]) .vs-player-cards .vs-panels{inset:165px 44px 52px;grid-template:1fr / repeat(4,minmax(0,1fr));gap:16px}
 :where(body[data-theme="manga"]) .vs-player-cards .vs-player{--dx:0px;--dy:145px;animation-delay:calc(var(--seat) * .10s * var(--speed))}
 :where(body[data-theme="manga"]) .vs-player-cards.exit .vs-player{animation-delay:calc((3 - var(--seat)) * .055s * var(--speed));animation-duration:calc(.335s * var(--speed))}
-:where(body[data-theme="manga"]) .vs-player-cards .portrait{left:4%;right:auto;bottom:175px;width:92%;height:68%}
+:where(body[data-theme="manga"]) .vs-player-cards .portrait{left:4%;right:auto;bottom:175px;width:92%;height:68%;max-height:calc(100% - 315px)}
 :where(body[data-theme="manga"]) .vs-player-cards .vs-info{inset:auto 12px 20px;animation-delay:calc((.35s + var(--seat) * .10s) * var(--speed))}
 :where(body[data-theme="manga"]) .vs-player-cards .vs-heading{top:20px}
-:where(body[data-theme="manga"]) .vs-player-cards .vs-mark{top:96px;left:876px;width:168px;height:68px}
-:where(body[data-theme="manga"]) .vs-player-cards .vs-rank{top:35%;font-size:150px}
+:where(body[data-theme="manga"]) .vs-player-cards .vs-mark{top:105px;left:876px;width:168px;height:60px}
+:where(body[data-theme="manga"]) .vs-player-cards .vs-rank{
+  top:40px;transform:translateX(-50%);z-index:3;opacity:1;
+  min-width:194px;text-align:center;padding:4px 14px;
+  color:var(--manga-paper);font-size:80px;text-shadow:0 2px 3px #000;
+  background:var(--asset-decoration-blackBrush) center / 100% 100% no-repeat;
+}
 :where(body[data-theme="manga"]) .vs-player-cards .black-ribbon strong{font-size:26px;top:0;margin-right:0}
 :where(body[data-theme="manga"]) .vs-player-cards .black-ribbon .wind{width:54px;height:54px}
-:where(body[data-theme="manga"]) .vs-player-cards .cream-ribbon{height:auto;min-height:44px;line-height:1.15;font-size:20px}
+:where(body[data-theme="manga"]) .vs-player-cards .cream-ribbon{height:auto;min-height:44px;line-height:1.15;font-size:20px;padding:7px 14px}
 :where(body[data-theme="manga"]) .vs-player-cards .cream-ribbon span{display:block;margin-left:0}
+.vs-player-cards .vs-stat{display:flex;justify-content:space-between;gap:8px;align-items:baseline}
+.vs-player-cards .vs-stat span{text-overflow:ellipsis}
+.vs-player-cards .vs-stat b{font-variant-numeric:tabular-nums}
 :where(body[data-theme="manga"]) .cream-ribbon{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 :where(body[data-theme="manga"]) .cream-ribbon span{overflow:hidden;text-overflow:ellipsis}
 :where(body[data-theme="manga"]) .vs-info{min-height:126px}
@@ -314,5 +323,6 @@
 .result-payments{display:flex;gap:28px;padding:8px 0;font-size:21px}
 :where(body[data-theme="manga"]) .result-callout{margin-top:650px;min-height:0;height:300px;width:1150px}
 :where(body[data-theme="manga"]) .result-callout .result-main{height:100%}
-:where(body[data-theme="manga"]) .four-columns :is(.column-head,.standing-row){grid-template-columns:3fr .7fr 1.6fr 1fr}
+:where(body[data-theme="manga"]) .split-identity :is(.column-head,.standing-row){grid-template-columns:70px minmax(0,1fr) 85px 200px 155px}
+:where(body[data-theme="manga"]) .split-identity :is(.column-head,.standing-row) span:nth-child(2){overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .table-details{margin:3px 0}

@@ -2,6 +2,9 @@ import {silhouetteFor, silhouetteFlipped} from '../silhouettes.js';
 
 export const signed = value => value == null ? '—' : Number(value) > 0 ? '+' + value : String(value);
 export const numeric = value => Number.isFinite(value) ? String(value).replace('.', ',') : '—';
+const pointFormat = new Intl.NumberFormat('ru-RU');
+export const absoluteScore = value => Number.isFinite(value) ? pointFormat.format(value).replace('-', '−') : '—';
+export const averagePlace = value => Number.isFinite(value) ? value.toFixed(2).replace('.', ',') : '—';
 export const ratingRows = ratings => [...(ratings?.ratings ?? []), ...(ratings?.below_minimum ?? [])];
 export const eventSnapshot = (state, id) => state.pendingEvents.find(e => e.id === id)?.snapshot ??
   state.resultCache.find(e => e.id === id && e.valid);
@@ -56,12 +59,13 @@ export function scoreRows(event, rankFor) {
   }));
 }
 
-export function standings(state, columns, values) {
+export function standings(state, columns, values, {splitIdentity = false} = {}) {
   const players = new Set(state.broadcastGameState?.players.map(player => player.id));
   return {
-    columns,
+    columns, splitIdentity,
     rows: ratingRows(state.ratings).map(row => ({
-      selected: players.has(row.player_id), cells: [`${row.rank ?? '—'}   ${row.name}`, ...values(row)],
+      selected: players.has(row.player_id),
+      cells: [...(splitIdentity ? [row.ratingPlace ?? row.rank, row.name] : [`${row.rank ?? '—'}   ${row.name}`]), ...values(row)],
     })),
   };
 }

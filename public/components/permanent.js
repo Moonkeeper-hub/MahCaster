@@ -2,6 +2,7 @@ import {artwork, score, windBadge} from '../shared/graphics.js';
 import {assetPath} from '../shared/theme-registry.js';
 import {compactVisibility} from '../shared/animation-controller.js';
 import {tile, tileCodes} from './tiles.js';
+import {absoluteScore} from '../presentation/contracts.js';
 
 const text = (element, value) => {
   const next = String(value ?? '—');
@@ -38,7 +39,7 @@ export function createPlayerPlate(app, theme, motion) {
         name.title = player.name;
         text(name, player.name);
         text(rank, player.rank);
-        text(points, score(player.score));
+        text(points, absoluteScore(player.score));
         if (samePlayer && prior.rank !== player.rank) motion.update(rank, pulse, update);
         if (samePlayer && prior.score !== player.score && prior.score != null && player.score != null) {
           const change = player.score - prior.score;
@@ -69,7 +70,7 @@ export function createRoundPanel(app, theme, motion) {
   app.innerHTML = `<div class="round-panel"><div class="dora-panel" data-open="false"><div></div></div>
     <div class="round-counters"><div class="round-counter honba" data-open="false">${artwork(theme,'honba.stick','','Хонба')}<span></span></div>
     <div class="round-counter sticks" data-open="false">${artwork(theme,'riichi.stick','','Палочки риичи')}<span></span></div></div>
-    <div class="hand-plate">${artwork(theme,'round.cloud')}<span></span></div></div>`;
+    <div class="hand-plate"><span></span>${artwork(theme,'round.cloud','round-cloud')}</div></div>`;
   const root = app.firstElementChild;
   const dora = root.querySelector('.dora-panel'), label = root.querySelector('.hand-plate span');
   const list = dora.firstElementChild, honba = root.querySelector('.honba'), sticks = root.querySelector('.sticks');

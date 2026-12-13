@@ -7,8 +7,10 @@ function characterPortrait(person) {
   return person ? `<div class="portrait portrait-asset ${person.flip?'portrait-flipped':''}">${image(person.file,'',person.name)}</div>` : '';
 }
 
-function playerCard(theme, card, index) {
-  const statistics = card.statistics.map(({label,value}) => esc(label) + ': ' + esc(value)).join(' · ');
+function playerCard(theme, card, index, cards) {
+  const statistics = card.statistics.map(({label,value}) => cards
+    ? `<div class="vs-stat"><span>${esc(label)}</span><b>${esc(value)}</b></div>`
+    : esc(label) + ': ' + esc(value)).join(cards ? '' : ' · ');
   const comment = card.comment ? `<span title="${esc(card.comment)}">${esc(card.comment)}</span>` : '';
   return `<article class="vs-player side-${index}" style="--seat:${index}">
     ${card.rank == null ? '' : `<span class="vs-rank">${esc(card.rank)}</span>`}
@@ -20,9 +22,10 @@ function playerCard(theme, card, index) {
 
 export function versusScreen(theme, view, layout) {
   if (!view) return '<section class="result-card"><header>ПРЕДСТАВЛЕНИЕ</header><p>Нет снимка</p></section>';
+  const cards = layout === 'player-cards';
   return `<section class="vs-screen vs-${layout}"><div class="vs-panels">
-    ${view.cards.map((card,index) => playerCard(theme,card,index)).join('')}</div>
-    ${artwork(theme,'decoration.cloud','vs-cloud')}
+    ${view.cards.map((card,index) => playerCard(theme,card,index,cards)).join('')}</div>
+    ${cards ? '' : artwork(theme,'decoration.cloud','vs-cloud')}
     <div class="vs-heading">${esc(view.tournament)}<br>ТУР ${esc(view.round??'—')} / СТОЛ ${esc(view.table??'—')}</div>
     ${artwork(theme,'versus.lettering','vs-mark','VS')}</section>`;
 }
@@ -72,7 +75,7 @@ export function resultScreen(theme, view, callout = false) {
 
 export function standingsTable(view) {
   const cells = values => values.map(value => '<span>' + esc(value ?? '—') + '</span>').join('');
-  const columnClass = view.columns.length === 4 ? 'four-columns' : '';
+  const columnClass = view.splitIdentity ? 'split-identity' : '';
   return `<section class="panel leaderboard ${columnClass}"><header>ТУРНИРНАЯ ТАБЛИЦА</header>
     <div class="column-head">${cells(view.columns)}</div><div class="scroll-window" data-scroll="standings"><div>
     ${view.rows.map((row,index)=>`<div class="standing-row ${row.selected?'selected':''}" style="--i:${Math.min(index,12)}">
