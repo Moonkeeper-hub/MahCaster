@@ -24,7 +24,6 @@ export const manga = {
     'versus.background': assets.backgrounds.red,
     'versus.lettering': assets.lettering.vs,
     'result.background': assets.frames.result,
-    'result.penaltyFrame': assets.frames.penalty,
     'result.winDiscard': assets.lettering.dealIn,
     'result.winSelfDraw': assets.lettering.selfDraw,
     'result.draw': assets.lettering.draw,

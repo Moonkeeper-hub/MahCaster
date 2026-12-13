@@ -525,7 +525,8 @@ const server=http.createServer(async(req,res)=>{
     let file=publicFiles.has(url.pathname)?path.join('public',publicFiles.get(url.pathname)):null;
     if(pageRoutes.has(url.pathname))file='public/index.html';
     if(url.pathname.startsWith('/assets/')){
-      const relative=decodeURIComponent(url.pathname.slice(8));
+      const requested=decodeURIComponent(url.pathname.slice(8));
+      const relative=requested==='frames/penalty-base.png'?'frames/result-base.png':requested;
       if(relative==='manifest.json'||/^(silhouettes|effects|lettering|winds|backgrounds|frames)\/[a-zA-Z0-9._-]+\.(png|svg|webp)$/.test(relative)||/^tiles\/(?:[1-9][mps]|[1-7]z)\.svg$/.test(relative))
         file=path.join('assets',relative);
     }

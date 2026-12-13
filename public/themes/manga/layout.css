@@ -94,7 +94,6 @@
 :where(body[data-theme="manga"]) .vs-cloud{position:absolute;bottom:-4px;left:0;width:650px;height:180px;object-fit:fill;pointer-events:none}
 :where(body[data-theme="manga"]) .vs-screen.enter:after{background:var(--asset-decoration-burst) center/contain no-repeat;animation-duration:calc(.45s * var(--speed));animation-delay:calc(.35s * var(--speed))}
 :where(body[data-theme="manga"]) .result-card{background:#F5EDD8 var(--asset-result-background) center/100% 100% no-repeat;border:0;box-shadow:none;margin:190px 210px 0;height:650px}
-:where(body[data-theme="manga"]) .result-card.penalty{background-image:var(--asset-result-penaltyFrame)}
 :where(body[data-theme="manga"]) .result-card header,:where(body[data-theme="manga"]) .panel header{background:var(--asset-panel-title) center/100% 100% no-repeat;border:0;color:#F5EDD8}
 :where(body[data-theme="manga"]) .result-main{height:320px}
 :where(body[data-theme="manga"]) .result-main .portrait{width:300px;height:310px;bottom:0;transform:none;animation:portrait-in calc(.55s * var(--speed)) both}
@@ -261,7 +260,10 @@
 }
 .dora-panel[data-open="true"]{width:calc(var(--tiles) * (var(--manga-dora-width) + var(--manga-dora-gap)) - var(--manga-dora-gap) + 2 * var(--manga-dora-padding))}
 .dora-panel>div{display:flex;gap:var(--manga-dora-gap);padding:5px var(--manga-dora-padding);width:max-content}
-.dora-tile{width:var(--manga-dora-width);height:var(--manga-dora-height);object-fit:contain}
+.dora-tile{
+  width:var(--manga-dora-width);height:var(--manga-dora-height);object-fit:contain;
+  padding:2px;background:var(--manga-paper);border:1px solid #c6a579;border-radius:4px;
+}
 .round-counters{display:flex;position:absolute;left:2px;top:calc(var(--manga-cloud-height) - 5px);gap:3px}
 .round-counter{
   display:flex;height:26px;gap:3px;align-items:center;padding:3px 4px;
@@ -279,7 +281,7 @@
 :where(body[data-theme="manga"]) .vs-player-cards .portrait{left:4%;right:auto;bottom:175px;width:92%;height:68%}
 :where(body[data-theme="manga"]) .vs-player-cards .vs-info{inset:auto 12px 20px;animation-delay:calc((.35s + var(--seat) * .10s) * var(--speed))}
 :where(body[data-theme="manga"]) .vs-player-cards .vs-heading{top:20px}
-:where(body[data-theme="manga"]) .vs-player-cards .vs-mark{top:64px;left:876px;width:168px;height:106px}
+:where(body[data-theme="manga"]) .vs-player-cards .vs-mark{top:96px;left:876px;width:168px;height:68px}
 :where(body[data-theme="manga"]) .vs-player-cards .vs-rank{top:35%;font-size:150px}
 :where(body[data-theme="manga"]) .vs-player-cards .black-ribbon strong{font-size:26px;top:0;margin-right:0}
 :where(body[data-theme="manga"]) .vs-player-cards .black-ribbon .wind{width:54px;height:54px}
@@ -287,16 +289,17 @@
 :where(body[data-theme="manga"]) .vs-player-cards .cream-ribbon span{display:block;margin-left:0}
 :where(body[data-theme="manga"]) .cream-ribbon{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 :where(body[data-theme="manga"]) .cream-ribbon span{overflow:hidden;text-overflow:ellipsis}
+:where(body[data-theme="manga"]) .vs-info{min-height:126px}
 
-:where(body[data-theme="manga"]) .result-expanded{margin-top:72px;height:936px;display:flex;flex-direction:column}
+:where(body[data-theme="manga"]) .result-expanded{margin-top:90px;min-height:650px;height:auto;max-height:920px;display:flex;flex-direction:column;padding-bottom:24px}
 :where(body[data-theme="manga"]) .result-expanded header{flex:none}
 :where(body[data-theme="manga"]) .result-expanded .result-main{height:255px;flex:none}
 :where(body[data-theme="manga"]) .result-expanded .result-main .portrait{height:240px}
 :where(body[data-theme="manga"]) .result-multiple .result-main{height:180px;padding-left:70px}
 :where(body[data-theme="manga"]) .result-multiple .result-lettering{max-height:140px}
-:where(body[data-theme="manga"]) .result-expanded .result-scores{margin:0 20px 12px;flex:none;transform:none}
+:where(body[data-theme="manga"]) .result-expanded .result-scores{margin:auto 20px 0;flex:none;transform:none}
 :where(body[data-theme="manga"]) .result-title p,:where(body[data-theme="manga"]) .result-value{overflow-wrap:anywhere}
-.result-details{flex:1;min-height:0;overflow:auto;scrollbar-width:thin;margin:0 54px;color:var(--manga-ink)}
+.result-details{flex:0 1 auto;min-height:0;overflow:auto;scrollbar-width:thin;margin:0 54px 12px;color:var(--manga-ink)}
 .result-winners{display:grid;grid-template-columns:repeat(var(--winners),minmax(0,1fr));gap:16px}
 .winner-details{position:relative;min-width:0;background:#f8eaca;border:2px solid #9a7c58;padding:15px 20px;font-size:22px}
 .winner-details h3,.winner-details p{margin:3px 0 7px}

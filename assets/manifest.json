@@ -300,21 +300,6 @@
     "usedBy": "Riichi"
   },
   {
-    "file": "frames/penalty-base.png",
-    "width": 1500,
-    "height": 650,
-    "alphaMin": 255,
-    "alphaMax": 255,
-    "bounds": [
-      0,
-      0,
-      1499,
-      649
-    ],
-    "pixelFormat": "Format32bppArgb",
-    "usedBy": "штраф"
-  },
-  {
     "file": "frames/player-plate.png",
     "width": 276,
     "height": 63,
@@ -342,7 +327,7 @@
       649
     ],
     "pixelFormat": "Format32bppArgb",
-    "usedBy": "результат"
+    "usedBy": "результат, штраф"
   },
   {
     "file": "frames/riichi-highlight.png",
