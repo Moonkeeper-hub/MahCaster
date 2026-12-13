@@ -1,0 +1,74 @@
+import {silhouetteFor, silhouetteFlipped} from '../silhouettes.js';
+
+export const signed = value => value == null ? '—' : Number(value) > 0 ? '+' + value : String(value);
+export const numeric = value => Number.isFinite(value) ? String(value).replace('.', ',') : '—';
+export const ratingRows = ratings => [...(ratings?.ratings ?? []), ...(ratings?.below_minimum ?? [])];
+export const eventSnapshot = (state, id) => state.pendingEvents.find(e => e.id === id)?.snapshot ??
+  state.resultCache.find(e => e.id === id && e.valid);
+export const statusLabel = status => ({
+  created: 'не начата', live: 'в процессе', ended: 'завершена', cancelled: 'отменена',
+})[status] ?? '';
+
+export function portrait(state, player, side, snapshot) {
+  const assignment = snapshot?.portraits ?? state.portraits;
+  const silhouette = silhouetteFor(assignment?.[player.id], player.seat, state.silhouettes);
+  const flips = snapshot?.portraitFlips ?? state.portraitFlips;
+  return {...silhouette, flip: silhouetteFlipped(silhouette, side, flips?.[player.id])};
+}
+
+export function playerPlate(state, seat, marks = []) {
+  const players = state.broadcastGameState?.players ?? [];
+  const id = state.seatMap?.[state.gameKey + ':' + seat];
+  const player = id == null ? players[seat] : players.find(p => p.id === id);
+  return player && {
+    id: player.id, wind: player.wind, name: player.name, rank: player.place, score: player.score,
+    accent: {comment: state.comments?.[player.id], declared: marks.includes(player.id)},
+  };
+}
+
+export function versus(state, statistics, {showMissingRank = false} = {}) {
+  const snapshot = state.vsSnapshot;
+  if (!snapshot) return null;
+  const byId = new Map(snapshot.players.map(player => [player.id, player]));
+  const ratings = snapshot.ratingBasis === 'before-tour' ? ratingRows(snapshot.ratings) : [];
+  return {
+    tournament: snapshot.tournament, round: snapshot.round, table: snapshot.table,
+    cards: (snapshot.physicalSeats ?? [...byId.keys()]).flatMap((id, side) => {
+      const player = byId.get(id);
+      if (!player) return [];
+      const rating = ratings.find(row => row.player_id === id);
+      return [{
+        name: player.name, wind: player.startingWind,
+        rank: rating?.rank ?? (showMissingRank ? '—' : null),
+        place: player.place,
+        portrait: portrait(state, player, side, snapshot),
+        statistics: statistics(rating),
+        comment: snapshot.comments?.[id],
+      }];
+    }),
+  };
+}
+
+export function scoreRows(event, rankFor) {
+  return (event.players ?? []).map((p, index) => ({
+    name: p.name, wind: p.wind, delta: event.delta?.[index], total: event.scores?.[index],
+    rank: rankFor?.(event.scores, index),
+  }));
+}
+
+export function standings(state, columns, values) {
+  const players = new Set(state.broadcastGameState?.players.map(player => player.id));
+  return {
+    columns,
+    rows: ratingRows(state.ratings).map(row => ({
+      selected: players.has(row.player_id), cells: [`${row.rank ?? '—'}   ${row.name}`, ...values(row)],
+    })),
+  };
+}
+
+export function otherTables(state, include, details, format) {
+  return state.games.filter(game => game.id !== state.gameId && include(game)).map(game => ({
+    table: game.table, status: statusLabel(game.status), details: details(game),
+    players: game.players.map(p => ({name: p.name, value: format(p.gp), delta: p.gp})),
+  }));
+}
