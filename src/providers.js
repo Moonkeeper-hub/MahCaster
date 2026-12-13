@@ -1,7 +1,7 @@
 import {tournamentPoints} from './selection.js';
+import {windAt,mcrSeatOrder} from './model.js';
 
 const WINDS = ['東', '南', '西', '北'];
-const ROUND_WINDS = [[0,1,2,3],[1,2,3,0],[2,3,0,1],[3,0,1,2],[1,0,3,2],[0,3,2,1],[3,2,1,0],[2,1,0,3],[3,2,1,0],[2,1,0,3],[1,0,3,2],[0,3,2,1],[2,3,0,1],[3,0,1,2],[0,1,2,3],[1,2,3,0]];
 const NAMES = ['Александр Морозов','Илья Соколов','Андрей Волков','Михаил Кузнецов','Никита Орлов','Дмитрий Федоров','Иван Смирнов','Алексей Попов','Сергей Новиков','Павел Козлов','Денис Лебедев','Максим Власов','Тимур Беляев','Владимир Елисеев','Егор Егоров','Кирилл Михайлов','Николай Громов','Роман Петров','Игорь Антонов','Олег Миронов','Юрий Лапин','Артём Борисов','Виктор Нестеров','Константин Зайцев','Георгий Семёнов','Евгений Степанов','Фёдор Комаров','Василий Захаров','Анатолий Белов','Леонид Фомин','Борис Титов','Ярослав Матвеев'];
 const fields = ['east_score','south_score','west_score','north_score'];
 
@@ -30,13 +30,13 @@ export class DemoProvider {
     return {ratings:list.filter(p=>p.games),below_minimum:list.filter(p=>!p.games),min_games:1};
   }
   listGames(all = false) {
-    return {games:this.data.games.filter(g=>all===true||g.tournamentRound===this.data.round).map(g=>({id:g.id,status:g.status,tournamentRound:g.tournamentRound,table:g.table,round:{num:g.round,kanji:`${WINDS[Math.floor((g.round-1)/4)%4]}${(g.round-1)%4+1}`},hands:g.entries.length,players:g.players.map((id,i)=>({id,name:this.data.players[id-1].name,gp:g.scores[i],wind:WINDS[ROUND_WINDS[(g.round-1)%16][i]]}))})),has_more:false};
+    return {games:this.data.games.filter(g=>all===true||g.tournamentRound===this.data.round).map(g=>({id:g.id,status:g.status,tournamentRound:g.tournamentRound,table:g.table,round:{num:g.round,kanji:`${WINDS[Math.floor((g.round-1)/4)%4]}${(g.round-1)%4+1}`},hands:g.entries.length,players:g.players.map((id,i)=>({id,name:this.data.players[id-1].name,gp:g.scores[i],wind:windAt(g.round,i)}))})),has_more:false};
   }
   game(id) {
     const g = this.data.games.find(item=>item.id===Number(id));
     if (!g) throw new Error('Партия не найдена');
     const players = g.players.map(id=>({id,name:this.data.players[id-1].name}));
-    return {id:g.id,status:g.status,round:{num:g.round,kanji:`${WINDS[Math.floor((g.round-1)/4)%4]}${(g.round-1)%4+1}`},log_size:g.entries.length,rules:{},player_scores:players.map((p,i)=>({...p,score:g.scores[i],wind:WINDS[ROUND_WINDS[(g.round-1)%16][i]]})),log:{id:g.id,players,round_logs:g.entries,undone:g.undone}};
+    return {id:g.id,status:g.status,round:{num:g.round,kanji:`${WINDS[Math.floor((g.round-1)/4)%4]}${(g.round-1)%4+1}`},log_size:g.entries.length,rules:{},player_scores:mcrSeatOrder(g.round).map(i=>({...players[i],score:g.scores[i],wind:windAt(g.round,i)})),log:{id:g.id,players,round_logs:g.entries,undone:g.undone}};
   }
   action(id, type) {
     const g = this.data.games.find(item=>item.id===Number(id));

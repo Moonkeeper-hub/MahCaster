@@ -29,6 +29,9 @@ test('эфирная очередь сохраняет плашки до зав�
     let start;for(let i=0;i<30;i++){try{start=await state();break;}catch{await sleep(100);}}assert.ok(start);
     assert.equal(start.games.length,8);assert.equal(start.ratings.ratings.length,0);assert.equal(start.platesVisible,true);
     assert.equal(start.settings.theme,'manga');
+    const east=start.broadcastGameState.initialSeats[0];
+    await command({type:'seat',seat:3,playerId:east});
+    assert.equal((await state()).initialCameraSeats[3],east);
     await command({type:'show',target:'preview',key:'vs'});assert.equal((await state()).platesVisible,true);
     await command({type:'settings',values:{theme:'sport',vsLayout:'player-cards'}});
     assert.equal((await state()).settings.theme,'sport');
@@ -51,6 +54,7 @@ test('эфирная очередь сохраняет плашки до зав�
     const scores=s.broadcastGameState.players.map(p=>p.score);await command({type:'simulate',action:'disconnect'});s=await state();assert.equal(s.connection,'error');assert.deepEqual(s.broadcastGameState.players.map(p=>p.score),scores);await command({type:'simulate',action:'reconnect'});assert.equal((await state()).connection,'demo');
     await sleep(350);child.kill();await new Promise(r=>child.once('exit',r));child=spawn(process.execPath,['src/server.js'],{env,stdio:'ignore'});let restored;for(let i=0;i<30;i++){try{restored=await state();break;}catch{await sleep(100);}}assert.ok(restored);assert.deepEqual(restored.broadcastGameState.players.map(p=>p.score),scores);assert.equal(restored.resultCache.filter(entry=>entry.valid).length,2);assert.equal(restored.pendingEvents.length,0);
     await command({type:'settings',values:{animations:false,resultAutoHide:true,resultDuration:1}});await command({type:'show',key:'result',resultId:restored.resultCache.find(e=>e.valid).id});await sleep(1600);restored=await state();assert.equal(restored.programState.phase,'hidden');assert.deepEqual(restored.broadcastGameState.players.map(p=>p.score),scores);
+    assert.equal(restored.initialCameraSeats[3],east);
   }finally{child.kill();await new Promise(r=>child.once('exit',r));await rm(tmp,{recursive:true,force:true});}
 });
 

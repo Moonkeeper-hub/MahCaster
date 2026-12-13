@@ -1,4 +1,5 @@
-import {riichiGame,riichiHandLabel,riichiPlayers} from './riichi.js';
+import {riichiGame,riichiHandLabel,riichiSeating} from './riichi.js';
+import {roundInfo} from './model.js';
 
 const yakuNames={
   1:'Тойтой',2:'Хонрото',3:'Сананко',4:'Сансёку доко',5:'Санканцу',6:'Сууканцу',7:'Сууанко',
@@ -96,7 +97,7 @@ export function normalizePantheonGame(session, overview, rows, rules, knownSeats
   const people=new Map(saved.map(p=>[p.id,p]));
   if(rules?.withSanma||saved.length!==4||people.size!==4||saved.some(p=>!validId(p.id)))
     throw new Error('В Pantheon выбран неподдерживаемый стол. Нужны четыре реальных игрока.');
-  const order=knownSeats?.every(id=>people.has(id))?knownSeats:saved.map(p=>p.id);
+  const order=knownSeats?.length===4&&new Set(knownSeats).size===4&&knownSeats.every(id=>people.has(id))?knownSeats:saved.map(p=>p.id);
   const seats=order.map(id=>({id,name:people.get(id).title??''}));
   const state=overview.state;
   if(!state||typeof state!=='object')throw new Error('Pantheon вернул неполное состояние партии.');
@@ -113,17 +114,20 @@ export function normalizePantheonGame(session, overview, rows, rules, knownSeats
     const winnersRaw=outcome==='multiron'?list(hand.wins):['ron','tsumo'].includes(outcome)?[hand]:[];
     const winners=winnersRaw.filter(w=>people.has(w.winnerId)).map(w=>normalizeWin(w,rules,payments,unknownYaku));
     const tenpai=['draw','nagashi'].includes(outcome)&&Array.isArray(hand.tempai)?hand.tempai.filter(id=>people.has(id)):null;
-    entries.push({id:index+1,sequence:index+1,round:riichiHandLabel(hand.roundIndex??row.roundIndex),outcome,winners,
+    const round=roundInfo(integer(row.roundIndex)||integer(hand.roundIndex)||null);
+    entries.push({id:index+1,sequence:index+1,round:riichiHandLabel(round.num),...round,outcome,winners,
       loser:people.has(hand.loserId)?hand.loserId:null,
       offenders:list(hand.loserIds).filter(id=>people.has(id)),tenpai,noten:tenpai&&order.filter(id=>!tenpai.includes(id)),
       reason:typeof hand.reason==='string'?hand.reason:null,payments,
       scores:order.map(id=>after.get(id)??null),scoresBefore:before,
       delta:order.map((id,i)=>delta.get(id)??(after.has(id)&&before[i]!==null?after.get(id)-before[i]:null)),
-      players:riichiPlayers(seats,new Map(order.map((id,i)=>[id,before[i]])),row.dealer),
+      ...riichiSeating(seats,new Map(order.map((id,i)=>[id,before[i]])),row.dealer),
     });
     before=order.map(id=>after.get(id)??null);
   }
   const status=state.finished?'ended':session.status==='unknown'?'live':session.status;
-  return riichiGame(session.id,status,seats,current,{number:integer(state.roundIndex),dealerId:integer(state.dealer),
+  const game=riichiGame(session.id,status,seats,current,{number:integer(state.roundIndex),dealerId:integer(state.dealer),
     honba:integer(state.honbaCount),sticks:integer(state.riichiCount)},entries);
+  if(entries.some(entry=>entry.dealerId==null))game.seatWarnings.push('Pantheon: у некоторых сдач не подтверждён дилер, исторические ветра не показаны.');
+  return game;
 }

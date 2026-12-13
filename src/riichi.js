@@ -1,6 +1,6 @@
-import {ranks} from './model.js';
+import {ranks,roundInfo,winds} from './model.js';
 
-export const seatWinds = ['東', '南', '西', '北'];
+export const seatWinds = winds;
 export const riichiOutcomes = new Set(['ron','tsumo','multiron','draw','abort','chombo','nagashi']);
 
 export function riichiHandLabel(round) {
@@ -23,8 +23,16 @@ export function riichiPlayers(seats, scores, dealerId) {
 
 export function riichiGame(id, status, seats, scores, hand, entries) {
   const num=hand.number ?? null;
-  return {id,status,ruleset:'riichi',round:{num,kanji:riichiHandLabel(num)},
-    players:riichiPlayers(seats,scores,hand.dealerId),entries,riichi:hand};
+  const seating=riichiSeating(seats,scores,hand.dealerId);
+  const warnings=seating.dealerId==null && status==='live' ? ['Pantheon: текущий дилер не подтверждён, ветра не показаны.'] : [];
+  return {id,status,ruleset:'riichi',round:{...roundInfo(num),kanji:riichiHandLabel(num)},
+    ...seating,entries,riichi:hand,seatWarnings:warnings};
+}
+
+export function riichiSeating(seats,scores,dealerId) {
+  const ids=seats.map(player=>player.id);
+  const players=riichiPlayers(seats,scores,dealerId).map(player=>({...player,physicalSeat:player.seat}));
+  return {players,initialSeats:ids,physicalSeats:ids,dealerId:ids.includes(dealerId)?dealerId:null};
 }
 
 export function riichiHandKey(game) {

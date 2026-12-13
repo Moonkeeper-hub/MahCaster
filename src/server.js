@@ -14,6 +14,7 @@ import {beforePantheonTour, beforeTour, catalogue, readSchedule} from './selecti
 import {bundledSilhouettes, findSilhouette} from '../public/silhouettes.js';
 import {localRequest, sameOrigin, requestId, readJson, writeJson, log} from './local-http.js';
 
+import {cameraSeats,initialCameraSeats} from '../public/presentation/seating.js';
 import {animationTime,getTheme,getLayout} from '../public/shared/theme-registry.js';
 
 const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..');
@@ -84,6 +85,9 @@ function diagnostics(){
       tables:state.ruleset==='riichi'&&engine.programState.type==='tables'&&engine.programState.phase!=='hidden'},retryAt:retryAt||null};
 }
 function publicState(){const current=engine.current||{};return {...state,liveSetup,silhouettes,portraitFlips,pendingTheme,
+  cameraSeats:cameraSeats(engine.broadcastGameState,state.seatMap,engine.key),
+  initialCameraSeats:initialCameraSeats(engine.broadcastGameState,state.seatMap,engine.key),
+  seatWarnings:engine.authoritativeGameState?.seatWarnings??[],
   demoCatalogue:provider===demo&&!liveCandidate?demo.listGames(true).games:[],gameKey:engine.key,stateRevision,
   instanceId:identity.instanceId,buildId:identity.buildId,platesVisible,game:engine.authoritativeGameState,
   authoritativeGameState:engine.authoritativeGameState,broadcastGameState:engine.broadcastGameState,handLabel:state.ruleset==='riichi'?(engine.broadcastGameState?.status==='live'?engine.broadcastGameState.round.kanji:null):handLabel(engine.broadcastGameState),vsSnapshot:engine.vsSnapshot,
@@ -187,14 +191,20 @@ const archiveOnAir=()=>state.provider==='pantheon'&&engine.authoritativeGameStat
 async function fetchGame(refresh=false){
   if(!state.gameId)throw new Error('Партия не выбрана');offline();
   if(provider===demo&&demoRuleset==='mcr')return adaptGame(await demo.game(state.gameId,state.eventId));
-  return provider.game(state.gameId,state.eventId,engine.authoritativeGameState?.status,{refresh});
+  const previous=engine.authoritativeGameState??engine.broadcastGameState;
+  return provider.game(state.gameId,state.eventId,engine.authoritativeGameState?.status,{refresh,previous});
 }
 let activeSchedule=null, activePreTour=null;
 function snapshotMetadata(game){
   const preRoundRatings=provider===demo?demo.data.preRoundRatings?.[state.manualRound]||null:activePreTour;
   return {tournament:state.events.find(e=>e.id===state.eventId)?.name,round:state.manualRound,table:state.manualTable,
     preRoundRatings,provenance:preRoundRatings?(state.provider==='pantheon'?'завершённые партии предыдущих туров':'рейтинг до тура'):state.provider==='pantheon'?'предтуровые данные недоступны':'рейтинг до тура недоступен',comments:state.comments,
-    portraits:state.portraits,portraitFlips,physicalSeats:game.players.map((p,i)=>state.seatMap[`${engine.key}:${i}`]||p.id)};
+    portraits:state.portraits,portraitFlips,physicalSeats:initialCameraSeats(game,state.seatMap,engine.key)};
+}
+function remapCameras(change){
+  const mapping=initialCameraSeats(engine.broadcastGameState,state.seatMap,engine.key);
+  change(mapping);
+  mapping.forEach((id,slot)=>state.seatMap[`${engine.key}:${slot}`]=id);
 }
 function ingestGame(game,{archive=false}={}){
   const key=riichiHandKey(game);
@@ -467,7 +477,13 @@ async function command(body){
       if(!demo.listGames(true).games.some(game=>game.id===Number(body.gameId)))throw new Error('Выберите партию Demo.');
       selectGame(body.gameId);await refreshGame();break;
     }
-    case 'seat': {const index=Number(body.seat),players=engine.broadcastGameState?.players||[],playerId=Number(body.playerId);if(index<0||index>3||!players.some(p=>p.id===playerId))throw new Error('Неверное место');const mapping=players.map((p,i)=>state.seatMap[`${engine.key}:${i}`]||p.id);const other=mapping.indexOf(playerId);[mapping[index],mapping[other]]=[mapping[other],mapping[index]];mapping.forEach((id,i)=>state.seatMap[`${engine.key}:${i}`]=id);break;}
+    case 'seat': {
+      const index=Number(body.seat),playerId=Number(body.playerId);
+      const players=engine.broadcastGameState?.players??[];
+      if(!Number.isInteger(index)||index<0||index>=4||!players.some(player=>player.id===playerId))throw new Error('Неверное место');
+      remapCameras(mapping=>{const other=mapping.indexOf(playerId);[mapping[index],mapping[other]]=[mapping[other],mapping[index]];});
+      break;
+    }
     case 'snapshot': {
       const game=engine.broadcastGameState;
       if(!game||!engine.vsSnapshot)throw new Error('Нет данных игры');
@@ -498,7 +514,7 @@ async function command(body){
     case 'connect': case 'connect-pantheon': await connectLive(body);break;
     case 'event': await chooseLiveEvent(body.eventId);break;
     case 'schedule': importSchedule(body.schedule);break;
-    case 'simulate': if(provider!==demo)throw new Error('Симуляция доступна только в Demo');if(body.action==='disconnect')demoDisconnected=true;else if(body.action==='reconnect')demoDisconnected=false;else if(body.action==='correct'){demo.action(state.gameId,'undo');demo.action(state.gameId,demoRuleset==='riichi'?'tsumo':'self');}else if(body.action==='reseat'){const players=engine.broadcastGameState?.players||[];if(players.length===4){const mapping=players.map((p,i)=>state.seatMap[`${engine.key}:${i}`]||p.id);mapping.unshift(mapping.pop());mapping.forEach((id,i)=>state.seatMap[`${engine.key}:${i}`]=id);}}else if(demoRuleset==='riichi'&&body.action==='undo-result')demo.action(state.gameId,'undo');else if(body.action==='undo-result'||body.action==='undo-penalty'){const last=demo.data.games.find(g=>g.id===state.gameId)?.entries.at(-1);const penalty=['penalty','false mahjong'].includes(last?.outcome);if(!last||penalty!==(body.action==='undo-penalty'))throw new Error('Последнее событие имеет другой тип');demo.action(state.gameId,'undo');}else if(body.action==='next-round'){demo.nextRound();state.manualRound=demo.data.round;state.gameId=null;await loadEventsAndGames();}else if(body.action==='start-round'){const current=demo.data.games.find(g=>g.id===state.gameId);if(current?.status==='ended'){const id=demo.newGame(state.gameId);await loadEventsAndGames();selectGame(id);}else demo.startRound();}else demo.action(state.gameId,body.action==='next'?(demoRuleset==='riichi'?'ron':'deal-in'):body.action);retryAt=0;await refreshGame();break;
+    case 'simulate': if(provider!==demo)throw new Error('Симуляция доступна только в Demo');if(body.action==='disconnect')demoDisconnected=true;else if(body.action==='reconnect')demoDisconnected=false;else if(body.action==='correct'){demo.action(state.gameId,'undo');demo.action(state.gameId,demoRuleset==='riichi'?'tsumo':'self');}else if(body.action==='reseat'){remapCameras(mapping=>{if(mapping.length===4)mapping.unshift(mapping.pop());});}else if(demoRuleset==='riichi'&&body.action==='undo-result')demo.action(state.gameId,'undo');else if(body.action==='undo-result'||body.action==='undo-penalty'){const last=demo.data.games.find(g=>g.id===state.gameId)?.entries.at(-1);const penalty=['penalty','false mahjong'].includes(last?.outcome);if(!last||penalty!==(body.action==='undo-penalty'))throw new Error('Последнее событие имеет другой тип');demo.action(state.gameId,'undo');}else if(body.action==='next-round'){demo.nextRound();state.manualRound=demo.data.round;state.gameId=null;await loadEventsAndGames();}else if(body.action==='start-round'){const current=demo.data.games.find(g=>g.id===state.gameId);if(current?.status==='ended'){const id=demo.newGame(state.gameId);await loadEventsAndGames();selectGame(id);}else demo.startRound();}else demo.action(state.gameId,body.action==='next'?(demoRuleset==='riichi'?'ron':'deal-in'):body.action);retryAt=0;await refreshGame();break;
     case 'auto-simulate': if(body.enabled&&provider!==demo)throw new Error('Симуляция доступна только в Demo');clearInterval(simulationTimer);state.simulating=Boolean(body.enabled);if(state.simulating)simulationTimer=setInterval(async()=>{for(const game of demo.listGames().games.filter(item=>item.status==='live'))demo.action(game.id,(demoRuleset==='riichi'?['ron','tsumo','draw','chombo']:['deal-in','self','draw','penalty'])[Math.floor(Math.random()*4)]);await refreshGame();},12000);break;
     default:throw new Error('Неизвестная команда');
   }
@@ -512,7 +528,7 @@ const publicFiles=new Map([
   ['/layouts/mcr/layout.css','themes/manga/layout.css'],
   ...['riichi-controls.js','themes/manga/manifest.js','themes/manga/layout.css','themes/sport/manifest.js','themes/sport/layout.css','shared/animation-controller.js',
     'shared/rendering.js','shared/theme-registry.js','presentation/contracts.js','presentation/mcr.js',
-    'presentation/riichi.js','components/tiles.js','components/permanent.js','components/program-views.js']
+    'presentation/riichi.js','presentation/seating.js','components/tiles.js','components/permanent.js','components/program-views.js']
     .map(file=>['/'+file,file]),
   ['/diagnostics','diagnostics.html'], ['/diagnostics.js','diagnostics.js'], ['/client.js','client.js']
 ]);

@@ -178,7 +178,7 @@ export class MacraApiProvider {
     return {games, has_more:false};
   }
 
-  async game(gameId, eventId, gameStatus = 'live') {
+  async game(gameId, eventId, gameStatus = 'live', {previous} = {}) {
     const path = `/api/event/${eventId}/game/${gameId}`;
     if (gameStatus === 'live') {
       try {
@@ -200,7 +200,10 @@ export class MacraApiProvider {
       new Set(data.players.map(player => player.id)).size === 4 &&
       data.players.every(player => results.player_results.some(result => result.id === player.id))});
     const last = history.round_logs?.at(-1);
-    const round = last?.round || 16;
+    // Archive logs describe played hands. An observed live hand can already
+    // have advanced, including to a new circle before a timed finish.
+    const observed = previous?.id===gameId ? previous.round?.num : null;
+    const round = Math.max(last?.round??1,observed??1);
     return adaptGame({id:gameId, status:'ended', round:{num:round, kanji:'終'}, log:history,
       player_scores:history.players.map((player, index) => ({...player, wind:windAt(round,index),
         score:last?.[scoreFields[index]] ?? results.player_results.find(result => result.id === player.id).gp}))});

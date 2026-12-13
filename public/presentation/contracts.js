@@ -1,4 +1,5 @@
 import {silhouetteFor, silhouetteFlipped} from '../silhouettes.js';
+import {cameraSeats} from './seating.js';
 
 export const signed = value => value == null ? '—' : Number(value) > 0 ? '+' + value : String(value);
 export const numeric = value => Number.isFinite(value) ? String(value).replace('.', ',') : '—';
@@ -21,8 +22,8 @@ export function portrait(state, player, side, snapshot) {
 
 export function playerPlate(state, seat, marks = []) {
   const players = state.broadcastGameState?.players ?? [];
-  const id = state.seatMap?.[state.gameKey + ':' + seat];
-  const player = id == null ? players[seat] : players.find(p => p.id === id);
+  const id = (state.cameraSeats ?? cameraSeats(state.broadcastGameState, state.seatMap, state.gameKey))[seat];
+  const player = players.find(p => p.id === id);
   return player && {
     id: player.id, wind: player.wind, name: player.name, rank: player.place, score: player.score,
     accent: {comment: state.comments?.[player.id], declared: marks.includes(player.id)},
@@ -53,10 +54,11 @@ export function versus(state, statistics, {showMissingRank = false} = {}) {
 }
 
 export function scoreRows(event, rankFor) {
-  return (event.players ?? []).map((p, index) => ({
-    name: p.name, wind: p.wind, delta: event.delta?.[index], total: event.scores?.[index],
+  const byId = new Map((event.players ?? []).map((p, index) => [p.id, {
+    id: p.id, name: p.name, wind: p.wind, delta: event.delta?.[index], total: event.scores?.[index],
     rank: rankFor?.(event.scores, index),
-  }));
+  }]));
+  return (event.physicalSeats ?? [...byId.keys()]).map(id=>byId.get(id)).filter(Boolean);
 }
 
 export function standings(state, columns, values, {splitIdentity = false} = {}) {

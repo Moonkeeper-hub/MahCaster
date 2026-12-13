@@ -1,7 +1,44 @@
-﻿const winds = ['東', '南', '西', '北'];
+﻿export const winds = ['東', '南', '西', '北'];
 const fields = ['east_score', 'south_score', 'west_score', 'north_score'];
-const roundWinds = [[0,1,2,3],[1,2,3,0],[2,3,0,1],[3,0,1,2],[1,0,3,2],[0,3,2,1],[3,2,1,0],[2,1,0,3],[3,2,1,0],[2,1,0,3],[1,0,3,2],[0,3,2,1],[2,3,0,1],[3,0,1,2],[0,1,2,3],[1,2,3,0]];
-export const windAt=(round,index)=>winds[roundWinds[(Math.max(1,round)-1)%16]?.[index]??index];
+const mcrSeating = [[0,1,2,3],[1,0,3,2],[2,3,1,0],[3,2,0,1]];
+export function roundInfo(num) {
+  const valid = Number.isInteger(num) && num>=1 && num<=16;
+  return {num, roundWind:valid?winds[Math.floor((num-1)/4)]:null, handNumber:valid?(num-1)%4+1:null};
+}
+
+export function mcrSeatOrder(num) {
+  return roundInfo(num).roundWind ? mcrSeating[Math.floor((num-1)/4)] : null;
+}
+
+export function windAt(num, initialSeat) {
+  const seat = mcrSeatOrder(num)?.indexOf(initialSeat);
+  return seat>=0 ? winds[(seat-(num-1)%4+4)%4] : null;
+}
+
+export function seatState(players, physicalSeats, dealerId) {
+  return {
+    initialSeats:players.map(player=>player.id),
+    physicalSeats,
+    dealerId,
+    players:players.map(player=>({...player,physicalSeat:physicalSeats?.indexOf(player.id)??null})),
+  };
+}
+
+function mcrSeatState(players, num, supplied) {
+  const expected=mcrSeatOrder(num)?.map(index=>players[index].id)??null;
+  const physicalSeats=expected?.every((id,index)=>id===supplied?.[index]) ? supplied : expected;
+  const seated=players.map((player,index)=>({...player,wind:windAt(num,index)}));
+  return seatState(seated,physicalSeats,seated.find(player=>player.wind==='東')?.id??null);
+}
+
+export function restoreSeating(game) {
+  if (!game || Object.hasOwn(game,'physicalSeats')) return game;
+  const num=game.round?.num;
+  return {...game,round:{...game.round,...roundInfo(num)},
+    ...(game.ruleset==='riichi'
+      ? seatState(game.players,game.players.map(player=>player.id),game.riichi?.dealerId??null)
+      : mcrSeatState(game.players,num))};
+}
 
 export function handLabel(game) {
   const number=game?.round?.num;
@@ -14,13 +51,14 @@ export function ranks(scores) {
 }
 
 export function adaptGame(view) {
-  if (!view?.log || !Array.isArray(view.log.players) || view.log.players.length !== 4) {
+  if (!view?.log || !Array.isArray(view.log.players) || view.log.players.length !== 4 ||
+      new Set(view.log.players.map(player=>player.id)).size!==4) {
     throw new Error('В ответе MaCRa отсутствуют четыре начальных места');
   }
   const players = view.log.players.map((player, seat) => {
     const current = view.player_scores?.find(item => item.id === player.id);
     if (!current || !Number.isFinite(current.score)) throw new Error('Неполный счёт игрока');
-    return { id: player.id, name: player.name, seat, startingWind: winds[seat], wind: current.wind, score: current.score };
+    return { id: player.id, name: player.name, seat, startingWind: winds[seat], score: current.score };
   });
   const places = ranks(players.map(player => player.score));
   players.forEach((player, index) => { player.place = places[index]; });
@@ -31,12 +69,20 @@ export function adaptGame(view) {
     const scoresBefore = [...previous];
     const delta = scores.map((score, index) => score - previous[index]);
     previous = scores;
-    return { id: entry.id, sequence: entry.event_sequence, round: entry.round, outcome: entry.outcome,
+    const placesBefore=ranks(scoresBefore);
+    const seating=mcrSeatState(players.map((player,i)=>({...player,score:scoresBefore[i],place:placesBefore[i]})),entry.round);
+    return { id: entry.id, sequence: entry.event_sequence, round: entry.round, ...roundInfo(entry.round), outcome: entry.outcome,
       winner: entry.winner || null, loser: entry.loser || null, value: entry.value, scores, scoresBefore, delta,
       registeredAt: entry.created_at || null,
-      players: players.map((player, index) => ({id:player.id, name:player.name, seat:player.seat, startingWind:player.startingWind, wind: windAt(entry.round,index)})) };
+      ...seating };
   });
-  return { id: view.id, status: view.status, round: view.round, players, entries };
+  const num=view.round?.num;
+  const seating=mcrSeatState(players,num,view.player_scores.map(player=>player.id));
+  const seatWarnings=[];
+  if(!seating.physicalSeats)seatWarnings.push('MaCRa: не подтверждён номер сдачи. Проверьте исходные места в настройках камер.');
+  else if(seating.players.some(player=>view.player_scores.find(row=>row.id===player.id).wind!==player.wind))
+    seatWarnings.push('MaCRa: ветра в API расходятся с порядком MCR для этой сдачи.');
+  return { id: view.id, status: view.status, round:{...view.round,...roundInfo(num)}, ...seating, entries, seatWarnings };
 }
 
 export function reconcile(oldEntries, incoming) {

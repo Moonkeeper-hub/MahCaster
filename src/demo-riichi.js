@@ -1,4 +1,5 @@
-import {riichiGame, riichiPlayers, scoreMap, riichiHandLabel} from './riichi.js';
+import {riichiGame, riichiSeating, scoreMap, riichiHandLabel} from './riichi.js';
+import {roundInfo} from './model.js';
 import {completedStatistics} from './riichi-standings.js';
 
 const title = 'Демо · Чемпионат риичи';
@@ -115,12 +116,14 @@ export class RiichiDemoProvider {
     const payments={direct:result.direct,honba,riichi:[...bets,...award]};
     const delta=ids.map(id=>Object.values(payments).flat().reduce((sum,p)=>sum+(p.to===id?p.amount:0)-(p.from===id?p.amount:0),0));
     const scores=before.scores.map((value,i)=>value+delta[i]);
-    const after={scores,number:before.number+(result.retain?0:1),honba:result.retain?before.honba+1:0,
+    const honbaCount=result.outcome==='chombo' ? before.honba
+      : result.retain || ['draw','nagashi'].includes(result.outcome) ? before.honba+1 : 0;
+    const after={scores,number:before.number+(result.retain?0:1),honba:honbaCount,
       dealer:(before.dealer+(result.retain?0:1))%4,sticks:won?0:result.nextSticks??before.sticks};
-    const players=riichiPlayers(game.seats,scoreMap(game.seats,before.scores),ids[before.dealer]);
+    const seating=riichiSeating(game.seats,scoreMap(game.seats,before.scores),ids[before.dealer]);
     game.entries.push({after,result:{
       id:this.data.nextId++,sequence:game.entries.length+1,round:riichiHandLabel(before.number),outcome:result.outcome,
-      players,scoresBefore:before.scores,scores,delta,registeredAt:new Date().toISOString(),
+      ...seating,...roundInfo(before.number),scoresBefore:before.scores,scores,delta,registeredAt:new Date().toISOString(),
       winners:result.winners??[],loser:result.loser??null,offenders:result.offenders??[],
       tenpai:result.tenpai??null,noten:result.noten??null,reason:result.reason??null,payments,
     }});

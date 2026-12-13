@@ -1,6 +1,12 @@
 import {riichiOutcomes} from './riichi.js';
+import {restoreSeating} from './model.js';
 const RESULTS = new Set(['deal-in', 'self', 'draw']);
 const copy = value => structuredClone(value);
+function resultSignature(entry) {
+  const {initialSeats,physicalSeats,dealerId,num,roundWind,handNumber,players,...result}=entry;
+  return JSON.stringify({...Object.fromEntries(Object.entries(result).sort(([a],[b])=>a.localeCompare(b))),
+    players:players?.map(player=>player.id)});
+}
 
 export class BroadcastState {
   constructor(saved = {}) {
@@ -19,7 +25,7 @@ export class BroadcastState {
     this.key = `${namespace}${eventId}:${gameId}`;
     this.games[this.key] ||= { resultCache: [], technicalEventState: {}, pendingEvents: [], initialized: false, broadcastGameState: null, vsSnapshot: null };
     const game = this.current;
-    this.broadcastGameState = game.broadcastGameState;
+    this.broadcastGameState = game.broadcastGameState = restoreSeating(game.broadcastGameState);
     this.vsSnapshot = game.vsSnapshot;
     this.authoritativeGameState = null;
     this.programState = { phase: 'hidden', type: null, commandId: ++this.nextCommand };
@@ -64,7 +70,8 @@ export class BroadcastState {
       const signature = JSON.stringify(entry);
       const prior = slot.technicalEventState[id];
       if (!prior || prior.signature !== signature || !prior.valid) {
-        const snapshot = { ...copy(entry), tournamentId: eventId, gameId: game.id, physicalSeats:copy(metadata.physicalSeats||game.players.map(p=>p.id)), valid: true };
+        const snapshot = { ...copy(entry), tournamentId: eventId, gameId: game.id,
+          physicalSeats:copy(entry.physicalSeats??game.initialSeats??game.players.map(p=>p.id)), valid: true };
         const kind = game.ruleset==='riichi' ? (riichiOutcomes.has(entry.outcome)?'result':null) :
           ['penalty','false mahjong'].includes(entry.outcome) ? 'penalty' : RESULTS.has(entry.outcome) ? 'result' : null;
         slot.technicalEventState[id] = { signature, valid: true, sequence: entry.sequence, kind };
@@ -74,7 +81,10 @@ export class BroadcastState {
         }
         const queued=slot.pendingEvents.find(value=>value.id===entry.id);
         if(queued) {queued.snapshot=snapshot;queued.kind=kind;queued.sequence=entry.sequence;}
-        else if (!first && kind && !metadata.archive) slot.pendingEvents.push({ id: entry.id, kind, sequence: entry.sequence, registeredAt: entry.registeredAt, snapshot, status: 'pending' });
+        else if (!first && kind && !metadata.archive &&
+          (!prior?.valid||resultSignature(JSON.parse(prior.signature))!==resultSignature(entry))) {
+          slot.pendingEvents.push({ id: entry.id, kind, sequence: entry.sequence, registeredAt: entry.registeredAt, snapshot, status: 'pending' });
+        }
       }
     }
     this.authoritativeGameState = copy(game);
