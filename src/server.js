@@ -150,10 +150,13 @@ async function loadEventsAndGames(){
   }).catch(failure).finally(()=>{eventsBusy=null;send();});
   return eventsBusy;
 }
+const ratingsOpen=()=>engine.previewState.type==='standings' ||
+  (engine.programState.type==='standings' && ['entering','visible'].includes(engine.programState.phase));
 async function refreshRatings(){
+  if(!ratingsOpen())return;
   if(ratingsBusy)return ratingsBusy;
   const generation=activeGeneration;
-  ratingsBusy=(async()=>{offline();const ratings=await provider.ratings(state.eventId);
+  ratingsBusy=(async()=>{offline();const ratings=await provider.ratings(state.eventId,{isOpen:()=>generation===activeGeneration&&ratingsOpen()});
     if(generation!==activeGeneration)return;
     state.ratings=ratings;ratingsAt=Date.now();blocked.delete('ratings');sideRetries.delete('ratings');
   })().catch(error=>{if(generation===activeGeneration)failure(error,'ratings');}).finally(()=>{ratingsBusy=null;send();});
@@ -399,7 +402,7 @@ async function command(body){
       if(body.target==='preview')engine.preview(key,id);
       else await changeProgram(engine.prepare(key,id));
       break;
-    }if(!['vs','result','penalty','standings','tables'].includes(key))throw new Error('Неизвестная врезка');if(body.target==='preview'){if(state.ruleset==='mcr'||provider===demo){if(key==='standings')await refreshRatings();if(key==='tables')await refreshTables();}else if(key==='standings'&&!ratingsAt){await refreshRatings();}engine.preview(key,body.resultId);break;}if(key==='result'||key==='penalty'){const item=body.resultId!=null?Number(body.resultId):key==='result'?engine.current?.pendingEvents.find(e=>e.kind==='result')?.id??engine.current?.resultCache.filter(e=>e.valid).at(-1)?.id:engine.current?.pendingEvents.find(e=>e.kind==='penalty')?.id;if(item==null)throw new Error('Нет доступного события');await showEvent(item,!engine.queueEvent(item),Boolean(body.allowCached));}else await changeProgram(engine.prepare(key));break;}
+    }if(!['vs','result','penalty','standings','tables'].includes(key))throw new Error('Неизвестная врезка');if(body.target==='preview'){engine.preview(key,body.resultId);if(key==='standings'&&(state.ruleset==='mcr'||provider===demo||Date.now()-ratingsAt>=settings.standingsPoll*1000))await refreshRatings();if(key==='tables'&&(state.ruleset==='mcr'||provider===demo))await refreshTables();break;}if(key==='result'||key==='penalty'){const item=body.resultId!=null?Number(body.resultId):key==='result'?engine.current?.pendingEvents.find(e=>e.kind==='result')?.id??engine.current?.resultCache.filter(e=>e.valid).at(-1)?.id:engine.current?.pendingEvents.find(e=>e.kind==='penalty')?.id;if(item==null)throw new Error('Нет доступного события');await showEvent(item,!engine.queueEvent(item),Boolean(body.allowCached));}else await changeProgram(engine.prepare(key));break;}
     case 'show-next': {const item=engine.current?.pendingEvents[0];if(!item)throw new Error('Очередь пуста');await showEvent(item.id);break;}
     case 'hide': if(body.target==='preview')engine.previewState={type:null,eventId:null,commandId:++engine.nextCommand};else await changeProgram(null);break;
     case 'exit-complete': if(body.target==='program')await finishExit(Number(body.commandId));break;

@@ -1,4 +1,4 @@
-import {eventSnapshot, numeric, otherTables, playerPlate, portrait, scoreRows, standings, versus} from './contracts.js';
+import {absoluteScore, averagePlace, eventSnapshot, numeric, otherTables, playerPlate, portrait, scoreRows, standings, versus} from './contracts.js';
 
 const outcomes = {
   ron: ['result.ron', 'РОН'], multiron: ['result.ron', 'МНОЖЕСТВЕННЫЙ РОН'],
@@ -63,16 +63,16 @@ export const riichi = {
     sticks: state.broadcastGameState?.riichi?.sticks ?? 0,
   } : null,
   vs: state => versus(state, row => [
-    ['Игровые очки', row?.completedGameScore],
-    ['Среднее место', row?.averagePlace],
-  ].filter(([, value]) => Number.isFinite(value)).map(([label, value]) => ({label, value: numeric(value)}))),
+    {label:'Сумма игровых очков', value:row?.completedGameScore, format:absoluteScore},
+    {label:'Среднее место', value:row?.averagePlace, format:averagePlace},
+  ].filter(({value}) => Number.isFinite(value)).map(({label,value,format}) => ({label, value:format(value)}))),
   result,
   riichi: (state, id) => {
     const player = state.broadcastGameState?.players.find(item => item.id === id);
     return player && {label: 'РИИЧИ', lettering: 'riichi.lettering', person: {name: player.name, portrait: portrait(state, player)}, scores: []};
   },
-  standings: state => standings(state, ['Место · Игрок', 'Игры', 'Турнирные баллы', 'Среднее'],
-    row => [numeric(row.games), numeric(row.tp), numeric(row.averageTournamentPoints)]),
+  standings: state => standings(state, ['Место', 'Игрок', 'Игры', 'Сумма игровых очков', 'Среднее место'],
+    row => [numeric(row.games), absoluteScore(row.completedGameScore), averagePlace(row.averagePlace)], {splitIdentity:true}),
   tables: state => otherTables(state, () => true,
     game => [game.round?.kanji, game.honba > 0 ? '×' + game.honba : null].filter(Boolean), numeric),
 };

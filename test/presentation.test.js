@@ -7,6 +7,7 @@ import {assetPath,getTheme,getLayout,missingAssets} from '../public/shared/theme
 import {versusScreen,resultScreen,standingsTable} from '../public/components/program-views.js';
 import {tileCodes} from '../public/components/tiles.js';
 import {migrateRoundScene} from '../scripts/migrate-round-scene.mjs';
+import {absoluteScore,averagePlace} from '../public/presentation/contracts.js';
 
 const players = [
   {id:1,name:'Очень длинное имя <Игрока> для проверки занимаемой области',seat:0,wind:'東',startingWind:'南',score:-10200,place:4},
@@ -69,8 +70,20 @@ test('Shared VS cards preserve the frozen snapshot and keep Pantheon rating sepa
     assert.equal((markup.match(/class="vs-player /g)??[]).length,4);
     assert.match(markup,/&lt;Игрока&gt;/);
   }
-  const rating={ratings:[{player_id:1,rank:7,tp:200,games:4}]};
-  assert.match(standingsTable(riichi.standings({...state,ratings:rating})),/Турнирные баллы/);
+  const rating={ratings:[{player_id:1,name:players[0].name,rank:7,tp:200,games:4,averagePlace:2.5}]};
+  const table=riichi.standings({...state,ratings:rating});
+  assert.deepEqual(table.rows[0].cells,[7,players[0].name,'4','—','2,50']);
+  assert.match(standingsTable(table),/Сумма игровых очков/);
+  assert.doesNotMatch(standingsTable(table),/Турнирные баллы/);
+});
+
+test('Absolute scores use grouped digits and a minus sign, and average places use two decimals',()=>{
+  assert.equal(absoluteScore(32400),'32\u00a0400');
+  assert.equal(absoluteScore(-1500),'−1\u00a0500');
+  assert.equal(absoluteScore(0),'0');
+  assert.equal(absoluteScore(null),'—');
+  assert.equal(averagePlace(2.5),'2,50');
+  assert.equal(averagePlace(undefined),'—');
 });
 
 test('Expanded results render every winner, yaku and actual payout from the cached event',()=>{

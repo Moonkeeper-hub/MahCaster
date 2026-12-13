@@ -1,4 +1,5 @@
 import {riichiGame, riichiPlayers, scoreMap, riichiHandLabel} from './riichi.js';
+import {completedStatistics} from './riichi-standings.js';
 
 const title = 'Демо · Чемпионат риичи';
 const names = Array.from({length:32},(_,i)=>'Демо игрок '+(i+1));
@@ -68,7 +69,14 @@ export class RiichiDemoProvider {
 
   event() { return [{id:1,name:title,type:'tournament',visibility:'public'}]; }
   ratings() {
-    return {ratings:names.map((name,i)=>({player_id:i+1,name,rank:i+1,tp:Math.round((342.5-i*16.8)*10)/10,averageTournamentPoints:Math.round((342.5-i*16.8)*25)/100,games:4})),below_minimum:[]};
+    const finished=this.data.games.filter(game=>game.status==='ended').map(game=>{
+      const {scores}=collect(game);
+      return riichiPlayers(game.seats,scoreMap(game.seats,scores),null)
+        .map(player=>({playerId:player.id,score:player.score,place:player.place}));
+    });
+    const completed=completedStatistics(finished);
+    return {ratings:names.map((name,i)=>({player_id:i+1,name,rank:i+1,
+      games:0,...completed.get(i+1)})),below_minimum:[]};
   }
   listGames(all=false) {
     return {games:this.data.games.filter(g=>all===true||g.turn===this.data.round).map(g=>{

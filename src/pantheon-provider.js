@@ -1,14 +1,18 @@
 import {normalizePantheonGame,normalizeTable,tableStatus} from './pantheon-model.js';
+import {completedStatistics,pantheonStandings} from './riichi-standings.js';
 
 export const pantheonDefaults=Object.freeze({
   frey:'https://userapi.riichimahjong.org',
   mimir:'https://gameapi.riichimahjong.org',
 });
 const routes=new Set(['Authorize','GetEvents','GetGameConfig','GetTablesState','GetCurrentSessions',
-  'GetObservedTables','GetObservedTable','GetSessionOverview','GetLastRoundByHash','GetAllRounds','GetRatingTable']);
+  'GetObservedTables','GetObservedTable','GetSessionOverview','GetLastRoundByHash','GetAllRounds','GetRatingTable','GetLastGames']);
 const knownCodes=new Set(['bad_route','unauthenticated','permission_denied','not_found','invalid_argument',
   'failed_precondition','resource_exhausted','unavailable','internal']);
 const limit=8*1024*1024;
+const completedPageSize=30;
+const completedPageLimit=10;
+const completedCacheMs=300_000;
 const validId=value=>Number.isSafeInteger(value)&&value>0;
 
 function origin(input,name) {
@@ -66,6 +70,7 @@ export class PantheonProvider {
   #history=new Map();
   #seats=new Map();
   #unknownYaku=new Set();
+  #completed=new Map();
 
   constructor({freyUrl=pantheonDefaults.frey,mimirUrl=pantheonDefaults.mimir}={}) {
     this.frey=origin(freyUrl,'Frey');
@@ -222,10 +227,51 @@ export class PantheonProvider {
     return game;
   }
 
-  async ratings(eventId) {
+  async ratings(eventId,{isOpen=()=>true}={}) {
     const result=await this.#rpc('GetRatingTable',{eventIdList:[eventId],orderBy:'rating',order:'desc',onlyMinGames:false},eventId);
     if(result.list&&!Array.isArray(result.list))throw new PantheonError('Pantheon вернул неверный формат рейтинга.');
-    return {ratings:(result.list??[]).map((player,index)=>({rank:index+1,player_id:player.id,
-      name:player.title,games:player.gamesPlayed??null,tp:player.rating??null})),below_minimum:[]};
+    const list=result.list??[];
+    if(!list.length||list.every(player=>player.gamesPlayed===0))return pantheonStandings(list,new Map());
+    const revision=JSON.stringify(list.map(player=>[player.id,player.gamesPlayed,player.rating,player.avgPlace]).sort((a,b)=>a[0]-b[0]));
+    let entry=this.#completed.get(eventId);
+    if(!entry||entry.revision!==revision||Date.now()>=entry.expires){
+      entry={revision,expires:Infinity};
+      this.#completed.set(eventId,entry);
+      entry.pending=this.#readCompleted(eventId,isOpen).then(records=>{
+        entry.expires=records===undefined ? 0 : Date.now()+completedCacheMs;
+        return records??null;
+      }).catch(error=>{
+        entry.expires=Date.now()+completedCacheMs;
+        if(error.status===401)throw error;
+        return null;
+      });
+    }
+    return pantheonStandings(list,await entry.pending);
+  }
+
+  async #readCompleted(eventId,isOpen) {
+    const games=new Map();
+    let total;
+    for(let page=0;page<completedPageLimit;page++){
+      if(!isOpen())return undefined;
+      const result=await this.#rpc('GetLastGames',{eventIdList:[eventId],limit:completedPageSize,
+        offset:games.size,orderBy:'id',order:'asc'},eventId);
+      // Twirp may omit empty repeated fields and the zero-valued total.
+      const pageGames=result.games??[];
+      const count=result.totalGames??0;
+      if(!Array.isArray(pageGames)||!Number.isSafeInteger(count)||count<0||
+        count>completedPageSize*completedPageLimit||count!==(total??count))return null;
+      total=count;
+      for(const game of pageGames){
+        const rows=game.finalResults;
+        if(typeof game.sessionHash!=='string'||!game.sessionHash||games.has(game.sessionHash)||
+          !Array.isArray(rows)||!rows.length||rows.some(row=>!validId(row?.playerId))||
+          new Set(rows.map(row=>row.playerId)).size!==rows.length)return null;
+        games.set(game.sessionHash,rows);
+      }
+      if(games.size===total)return completedStatistics(games.values());
+      if(!pageGames.length||games.size>total)return null;
+    }
+    return null;
   }
 }
