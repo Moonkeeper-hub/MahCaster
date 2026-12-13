@@ -6,7 +6,7 @@ import {connect} from './cdp.mjs';
 // don't accept Runtime.evaluate. Apply this probe only to the isolated copy.
 const inspect=`(()=>{
   const root=document.querySelector('.hand-plate');
-  if(!root)return {label:null};
+  if(!root||root.closest('.round-panel')?.dataset.phase==='hidden')return {label:null};
   const rect=root.getBoundingClientRect();
   const canvas=document.createElement('canvas');canvas.width=56;canvas.height=56;
   const context=canvas.getContext('2d');
@@ -28,7 +28,7 @@ if(process.argv[2]==='--print-probe'){
       if(current===markup)return;
       markup=current;
       document.title='round-test:'+encodeURIComponent(JSON.stringify(${inspect}));
-    }).observe(document.querySelector('#app'),{childList:true,subtree:true,characterData:true});
+    }).observe(document.querySelector('#app'),{childList:true,subtree:true,characterData:true,attributes:true});
     document.addEventListener('load',event=>{
       if(event.target.matches?.('.hand-plate img'))document.title='round-test:'+encodeURIComponent(JSON.stringify(${inspect}));
     },true);

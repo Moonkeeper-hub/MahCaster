@@ -26,7 +26,7 @@ $dll = "$build/macra-broadcast.dll"
 $binary = [Text.Encoding]::ASCII.GetString([IO.File]::ReadAllBytes((Resolve-Path $dll).Path))
 if(!$binary.Contains($release.buildId)){throw 'DLL and server build IDs disagree'}
 
-$stagingRoot = Join-Path $root '.deps-stage4/package-staging'
+$stagingRoot = $output
 $stage = Join-Path $stagingRoot ([guid]::NewGuid().ToString('N'))
 $plugin = Join-Path $stage 'macra-broadcast'
 $module = Join-Path $plugin 'data'
@@ -39,6 +39,7 @@ try {
   Copy-Item -LiteralPath $nodeExe -Destination "$module/runtime/node.exe"
   Copy-Item -LiteralPath "$node/LICENSE" -Destination "$module/licenses/Node-LICENSE.txt"
   Copy-Item -LiteralPath 'LICENSE','THIRD_PARTY_NOTICES','ASSET_LICENSES.md','README.md' -Destination $module
+  Copy-Item -LiteralPath 'scripts/migrate-round-scene.mjs' -Destination $module
   Copy-Item -LiteralPath 'licenses/OBS-Browser-GPL-2.0.txt','licenses/ws-MIT.txt','licenses/Inno-Setup.txt','licenses/FluffyStuff-CC0.txt' -Destination "$module/licenses"
   Copy-Item -LiteralPath 'obs-plugin/locale/en-US.ini','obs-plugin/locale/ru-RU.ini' -Destination "$module/locale"
   Copy-Item -LiteralPath 'public','src' -Destination $web -Recurse

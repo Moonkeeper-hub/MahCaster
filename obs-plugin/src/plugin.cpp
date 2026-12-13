@@ -54,7 +54,7 @@ constexpr SourceSpec sources[] = {
   {"player-3", u8"MaCRa — Игрок 3", "/overlay/player/3", 640, 110, 40.f, 900.f},
   {"player-4", u8"MaCRa — Игрок 4", "/overlay/player/4", 640, 110, 1240.f, 900.f},
   {"program", u8"MaCRa — Program", "/overlay/program", 1920, 1080, 0.f, 0.f},
-  {"round", u8"MaCRa — Сдача", "/overlay/round", 144, 64, 888.f, 40.f},
+  {"round", u8"MaCRa — Сдача", "/overlay/round", 464, 120, 888.f, 40.f},
 };
 constexpr int sourceCount=sizeof(sources)/sizeof(sources[0]);
 class Plugin {

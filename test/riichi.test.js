@@ -2,7 +2,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {spawn} from 'node:child_process';
 import {createServer} from 'node:net';
-import {mkdtemp,rm} from 'node:fs/promises';
+import {mkdtemp,readFile,rm} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {setTimeout as sleep} from 'node:timers/promises';
@@ -80,12 +80,16 @@ test('one server switches MCR and Riichi sources and keeps manual marks and tile
     }
     const original=await state();
     assert.equal(original.ruleset,'mcr');
+    assert.equal(original.settings.vsLayout,'diagonal');
+    await post({type:'settings',values:{theme:'unknown',vsLayout:'player-cards'}});
     const mcrPlayer=original.game.players[0].id;
     await post({type:'comment',playerId:mcrPlayer,value:'MCR only'});
     for(let i=0;i<3;i++){
       await post({type:'mode',mode:'demo',ruleset:'riichi'});
       const initial=await state(),id=initial.game.players[0].id;
       assert.equal(initial.ruleset,'riichi');
+      assert.equal(initial.settings.theme,'manga');
+      assert.equal(initial.settings.vsLayout,'player-cards');
       assert.notEqual(initial.gameKey,original.gameKey);
       assert.equal(initial.comments[mcrPlayer],i===0?undefined:'Riichi only');
       await post({type:'comment',playerId:mcrPlayer,value:'Riichi only'});
@@ -111,11 +115,15 @@ test('one server switches MCR and Riichi sources and keeps manual marks and tile
       const mcr=await state();
       assert.equal(mcr.gameKey,original.gameKey);
       assert.equal(mcr.ruleset,'mcr');
+      assert.equal(mcr.settings.vsLayout,'player-cards');
       assert.equal(mcr.comments[mcrPlayer],'MCR only');
       assert.equal(mcr.riichiVisual,null);
       assert.equal(mcr.previewState.type,null);
       assert.deepEqual(mcr.pendingEvents,original.pendingEvents);
     }
+    const saved=JSON.parse(await readFile(join(temp,'state.json'),'utf8'));
+    assert.equal(saved.settings.theme,'manga');
+    assert.equal(saved.settings.vsLayout,'player-cards');
   }finally{
     const exited=new Promise(resolve=>process.once('exit',resolve));
     process.kill();await exited;
