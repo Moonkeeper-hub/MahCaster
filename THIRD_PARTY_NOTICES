@@ -39,6 +39,11 @@ https://github.com/importandrew/MaCRa
 Independent tournament system. MahCaster communicates with its HTTP API.
 MaCRa source code and server are not bundled.
 
+Mahjong Pantheon
+https://github.com/MahjongPantheon/pantheon
+Independent tournament system. MahCaster uses its API. Pantheon server or
+client code is not bundled.
+
 System fonts
 Text uses fonts available in Windows, OBS/CEF and the browser. The package does
 not include font files. See ASSET_LICENSES.md for artwork.
