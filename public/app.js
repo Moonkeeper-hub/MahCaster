@@ -18,6 +18,12 @@ let state=null, lastPositions={};
 const geometry={app,seat,isPlayer,isRound,isPreview,isProgram,legacy,legacyType,command};
 let renderer, activeTheme;
 const previewLayout=isPreview ? new URLSearchParams(location.search).get('layout') : null;
+if(previewLayout&&Object.hasOwn(versusLayouts,previewLayout)){
+  app.classList.add('layout-preview-app');
+  const fitPreview=()=>app.style.setProperty('--preview-scale',Math.min(1,innerWidth/1920,innerHeight/1080));
+  window.addEventListener('resize',fitPreview);
+  fitPreview();
+}
 let assetManifest=[],assetIssues=[];
 if(pathname==='/preview/assets')fetch('/assets/manifest.json').then(r=>r.json()).then(async list=>{assetManifest=list;assetIssues.push(...missingAssets(getTheme(state?.settings.theme),new Set(list.map(item=>item.file))));await Promise.all(list.map(async item=>{try{const r=await fetch('/assets/'+item.file);if(!r.ok)assetIssues.push(item.file);}catch{assetIssues.push(item.file);}}));drawAssets();}).catch(()=>{assetIssues.push('manifest.json');drawAssets();});
 function drawAssets(){if(pathname!=='/preview/assets')return;app.innerHTML=`<div class="control asset-inspector"><h1>Проверка ресурсов</h1><p>Фон <button data-background="checker">Шахматы</button><button data-background="light">Светлый</button><button data-background="dark">Тёмный</button></p><p>Не загружены: ${assetIssues.length?assetIssues.map(esc).join(', '):'нет'}</p><div class="asset-grid">${assetManifest.map(item=>`<article><div class="asset-image checker"><img src="/assets/${encodeURI(item.file)}" alt="${esc(item.file)}"></div><b>${esc(item.file)}</b><small>${item.width} × ${item.height} · ${item.alphaMin<255?'есть прозрачность':'полностью непрозрачный'} · ${esc(item.usedBy||item.file.split('/')[0])}</small></article>`).join('')}</div></div>`;}

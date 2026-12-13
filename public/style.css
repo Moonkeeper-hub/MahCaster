@@ -103,4 +103,5 @@ button{cursor:pointer}
 .control .ri-tile {width:27px;height:36px;object-fit:contain}
 
 .control .layout-preview{display:inline-block;margin:4px 8px 8px 0}
+.layout-preview-app{width:1920px;transform:scale(var(--preview-scale,1));transform-origin:top left}
 .control .player-comment{display:flex;align-items:center;justify-content:space-between;gap:6px}
