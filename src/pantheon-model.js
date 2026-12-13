@@ -76,6 +76,19 @@ export function normalizeTable(raw, prior) {
     round:{num:integer(raw.currentRoundIndex),kanji:riichiHandLabel(raw.currentRoundIndex)}};
 }
 
+export function normalizeFinishedSession(raw,eventId) {
+  const players=list(raw.players).filter(p=>validId(p?.id));
+  if(players.length!==4||new Set(players.map(p=>p.id)).size!==4)return null;
+  const finalResults=list(raw.finalResults).filter(row=>validId(row?.playerId));
+  const scoresById=new Map(finalResults.map(row=>[row.playerId,row.score]));
+  return {
+    id:raw.sessionHash,eventId,status:'ended',table:null,tournamentRound:null,startedAt:null,
+    endedAt:typeof raw.date==='string'&&raw.date ? raw.date : null,
+    players:players.map(p=>({id:p.id,name:p.title??'',gp:finite(scoresById.get(p.id))})),
+    finalResults,
+  };
+}
+
 // Pantheon supplies the starting wind order in SessionOverview. Keep its IDs
 // for the entire session, even when individual response arrays arrive reordered.
 export function normalizePantheonGame(session, overview, rows, rules, knownSeats, unknownYaku=new Set()) {

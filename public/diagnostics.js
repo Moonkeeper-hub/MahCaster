@@ -48,7 +48,7 @@ png.decode().then(() => { report.png = `${png.naturalWidth}×${png.naturalHeight
 subscribe(state => {
   report.events++;
   report.stateRevision = state.stateRevision;
-  report.macraApi = state.diagnostics;
+  report.providerApi = state.diagnostics;
   render();
 }, status => { report.webSocket = status; render(); });
 get();

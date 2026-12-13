@@ -1,4 +1,4 @@
-import {normalizePantheonGame,normalizeTable,tableStatus} from './pantheon-model.js';
+import {normalizeFinishedSession,normalizePantheonGame,normalizeTable,tableStatus} from './pantheon-model.js';
 import {completedStatistics,pantheonStandings} from './riichi-standings.js';
 
 export const pantheonDefaults=Object.freeze({
@@ -11,7 +11,7 @@ const knownCodes=new Set(['bad_route','unauthenticated','permission_denied','not
   'failed_precondition','resource_exhausted','unavailable','internal']);
 const limit=8*1024*1024;
 const completedPageSize=30;
-const completedPageLimit=10;
+const completedPageLimit=100;
 const completedCacheMs=300_000;
 const validId=value=>Number.isSafeInteger(value)&&value>0;
 
@@ -67,10 +67,12 @@ export class PantheonProvider {
   #rules=new Map();
   #tables=new Map();
   #observer=new Map();
+  #observerMissing=false;
   #history=new Map();
   #seats=new Map();
   #unknownYaku=new Set();
   #completed=new Map();
+  #ratingRevision=new Map();
 
   constructor({freyUrl=pantheonDefaults.frey,mimirUrl=pantheonDefaults.mimir}={}) {
     this.frey=origin(freyUrl,'Frey');
@@ -81,7 +83,11 @@ export class PantheonProvider {
     this.totalBytes=0;
   }
   get diagnostics() {
-    return {observer:[...new Set(this.#observer.values())],unknownYaku:[...this.#unknownYaku].sort((a,b)=>a-b)};
+    return {observer:this.#observerMissing?[false]:[...new Set(this.#observer.values())],unknownYaku:[...this.#unknownYaku].sort((a,b)=>a-b)};
+  }
+  #disableObserver(eventId,error) {
+    this.#observer.set(eventId,false);
+    if(error.status===404||error.code==='bad_route')this.#observerMissing=true;
   }
   cancelGame() {this.#poll.abort();this.#poll=new AbortController();}
   cancel() {this.#session=null;this.#lifecycle.abort();this.cancelGame();}
@@ -137,6 +143,8 @@ export class PantheonProvider {
     if(!validId(data.personId)||typeof data.authToken!=='string'||!data.authToken)
       throw new PantheonError('Не удалось подтвердить сессию Pantheon.',{status:401});
     this.#session={id:data.personId,token:data.authToken};
+    this.#observerMissing=false;
+    for(const cache of [this.#rules,this.#tables,this.#observer,this.#history,this.#seats,this.#completed,this.#ratingRevision])cache.clear();
     return {id:data.personId};
   }
   async event() {
@@ -147,13 +155,13 @@ export class PantheonProvider {
         if(!page.total)break;
         throw new PantheonError('Pantheon не вернул список турниров.');
       }
-      for(const row of page.events)if(validId(row.id)&&typeof row.title==='string')events.push({id:row.id,name:row.title});
+      for(const row of page.events)if(validId(row.id)&&typeof row.title==='string')events.push({id:row.id,name:row.title,finished:row.finished===true});
       if(page.events.length<100||offset+100>=page.total)break;
     }
     return events;
   }
 
-  async listGames(eventId) {
+  async #readRules(eventId) {
     let rules=this.#rules.get(eventId);
     if(!rules){
       const config=await this.#rpc('GetGameConfig',{eventId},eventId);
@@ -161,8 +169,12 @@ export class PantheonProvider {
       this.#rules.set(eventId,rules);
     }
     if(rules.withSanma)throw new PantheonError('Турнир Pantheon использует санма. Поддерживаются партии на четырёх игроков.');
+  }
+
+  async listTables(eventId,{finished=false}={}) {
+    await this.#readRules(eventId);
     let entries;
-    let observed=this.#observer.get(eventId)!==false;
+    let observed=!this.#observerMissing&&this.#observer.get(eventId)!==false;
     if(observed){
       try{
         const result=await this.#rpc('GetObservedTables',{eventId},eventId);
@@ -171,60 +183,87 @@ export class PantheonProvider {
       }catch(error){
         if(!optionalObserver(error))throw error;
         observed=false;
-        this.#observer.set(eventId,false);
+        this.#disableObserver(eventId,error);
       }
     }
     if(!observed){
       try{
         entries=(await this.#rpc('GetTablesState',{eventId,omitLastRound:true},eventId)).tables??[];
       }catch(error){if(error.status!==403)throw error;entries=[];}
-      if(!entries.length){
+      if(!entries.length&&!finished){
         entries=(await this.#rpc('GetCurrentSessions',{eventId,playerId:this.#session.id},eventId)).sessions??[];
       }
     }
     if(!Array.isArray(entries))throw new PantheonError('Pantheon вернул неверный формат списка столов.');
-    const previous=this.#tables.get(eventId);
-    const tables=entries.map(item=>normalizeTable(item,previous?.get(item.sessionHash))).filter(Boolean);
+    const previous=this.#tables.get(eventId)??new Map();
+    const tables=entries.map(item=>{
+      const prior=previous.get(item.sessionHash);
+      const table=normalizeTable(item,prior);
+      return table&&{...prior,...table,eventId};
+    }).filter(Boolean);
     if(!tables.length&&entries.some(item=>item.players?.length===3))
       throw new PantheonError('Доступные столы Pantheon используют санма. ');
-    const catalogue=new Map(tables.map(table=>[table.id,table]));
-    this.#tables.set(eventId,catalogue);
+    for(const table of tables)previous.set(table.id,table);
+    this.#tables.set(eventId,previous);
     return {games:tables,has_more:false};
   }
 
-  async game(hash,eventId) {
+  async listGames(eventId,{refresh=false,finished=false}={}) {
+    await this.#readRules(eventId);
+    const [current,archive]=await Promise.allSettled([this.listTables(eventId,{finished}),this.#completedGames(eventId,{refresh})]);
+    if(archive.status==='rejected')throw archive.reason;
+    const completed=archive.value;
+    if(current.status==='rejected'&&(!completed||current.reason.status===401))throw current.reason;
+    const tables=current.value?.games??[];
+    const known=this.#tables.get(eventId)??new Map();
+    const history=completed?.catalogue??[];
+    for(const archived of history){
+      const prior=known.get(archived.id);
+      if(prior?.status==='live'&&tables.includes(prior))continue;
+      known.set(archived.id,{...prior,...archived,table:prior?.table??null});
+    }
+    this.#tables.set(eventId,known);
+    const ids=new Set([...tables,...history].map(game=>game.id));
+    return {games:[...ids].map(id=>known.get(id)),has_more:false,historyComplete:completed?.complete??false};
+  }
+
+  async game(hash,eventId,_status,{refresh=false}={}) {
     const selected=this.#tables.get(eventId)?.get(hash);
     if(!selected)throw new PantheonError('Выберите стол из доступного списка Pantheon.',{status:403});
     const signal=this.#poll.signal;
+    const archived=selected.status==='ended';
     let overview, rounds;
-    if(this.#observer.get(eventId)){
+    if(!archived&&!this.#observerMissing&&this.#observer.get(eventId)){
       try {
         const observed=await this.#rpc('GetObservedTable',{eventId,sessionHash:hash},eventId,signal);
         if(observed.view?.table?.sessionHash!==hash||!observed.view?.state)throw new PantheonError('Неполный ответ наблюдателя Pantheon.');
         overview={state:observed.view.state,players:observed.view.table.players};
         selected.status=tableStatus(observed.view.status);
         rounds=observed.rounds??[];
-      }catch(error){if(!optionalObserver(error))throw error;this.#observer.set(eventId,false);}
+      }catch(error){if(!optionalObserver(error))throw error;this.#disableObserver(eventId,error);}
     }
     if(!overview){
       const body={sessionHash:hash};
       overview=await this.#rpc('GetSessionOverview',body,eventId,signal);
       if(overview.eventId!==eventId)throw new PantheonError('Стол относится к другому турниру Pantheon.',{status:403});
+      if(Number.isSafeInteger(overview.tableIndex)&&overview.tableIndex>0)selected.table=overview.tableIndex;
       const previous=this.#history.get(hash);
       let result;
-      try{result=await this.#rpc('GetLastRoundByHash',body,eventId,signal);}
-      catch(error){if(error.code!=='not_found')throw error;}
+      if(!archived){
+        try{result=await this.#rpc('GetLastRoundByHash',body,eventId,signal);}
+        catch(error){if(error.code!=='not_found')throw error;}
+      }
       const signature=fingerprint([result?.round??null,overview.state?.roundIndex??null,overview.state?.honbaCount??null]);
-      if(!previous||signature!==previous.signature||Date.now()-previous.checkedAt>=60000){
+      if(refresh||!previous||(archived?!previous.archived:signature!==previous.signature||Date.now()-previous.checkedAt>=60000)){
         const history=await this.#rpc('GetAllRounds',body,eventId,signal);
         rounds=history.rounds??[];
         if(!Array.isArray(rounds))throw new PantheonError('Pantheon вернул неверный формат истории.');
-        this.#history.set(hash,{rounds,signature,checkedAt:Date.now()});
+        this.#history.set(hash,{rounds,signature,archived,checkedAt:Date.now()});
       }else rounds=previous.rounds;
     }
     const game=normalizePantheonGame(selected,overview,rounds,this.#rules.get(eventId),this.#seats.get(hash),this.#unknownYaku);
     this.#seats.set(hash,game.players.map(p=>p.id));
-    return game;
+    return {...game,table:selected.table};
   }
 
   async ratings(eventId,{isOpen=()=>true}={}) {
@@ -233,9 +272,21 @@ export class PantheonProvider {
     const list=result.list??[];
     if(!list.length||list.every(player=>player.gamesPlayed===0))return pantheonStandings(list,new Map());
     const revision=JSON.stringify(list.map(player=>[player.id,player.gamesPlayed,player.rating,player.avgPlace]).sort((a,b)=>a[0]-b[0]));
+    const previous=this.#ratingRevision.get(eventId);
+    const hadCatalogue=this.#completed.has(eventId);
+    this.#ratingRevision.set(eventId,revision);
+    let cached=await this.#completedGames(eventId,{isOpen,refresh:previous!=null&&previous!==revision});
+    if(previous==null&&hadCatalogue&&cached?.statistics&&list.some(player=>
+      player.gamesPlayed>(cached.statistics.get(player.id)?.games??0))){
+      cached=await this.#completedGames(eventId,{isOpen,refresh:true});
+    }
+    return pantheonStandings(list,cached?.statistics);
+  }
+
+  async #completedGames(eventId,{isOpen=()=>true,refresh=false}={}) {
     let entry=this.#completed.get(eventId);
-    if(!entry||entry.revision!==revision||Date.now()>=entry.expires){
-      entry={revision,expires:Infinity};
+    if(!entry||(entry.expires!==Infinity&&(refresh||Date.now()>=entry.expires))){
+      entry={expires:Infinity};
       this.#completed.set(eventId,entry);
       entry.pending=this.#readCompleted(eventId,isOpen).then(records=>{
         entry.expires=records===undefined ? 0 : Date.now()+completedCacheMs;
@@ -246,7 +297,7 @@ export class PantheonProvider {
         return null;
       });
     }
-    return pantheonStandings(list,await entry.pending);
+    return entry.pending;
   }
 
   async #readCompleted(eventId,isOpen) {
@@ -263,13 +314,18 @@ export class PantheonProvider {
         count>completedPageSize*completedPageLimit||count!==(total??count))return null;
       total=count;
       for(const game of pageGames){
-        const rows=game.finalResults;
-        if(typeof game.sessionHash!=='string'||!game.sessionHash||games.has(game.sessionHash)||
-          !Array.isArray(rows)||!rows.length||rows.some(row=>!validId(row?.playerId))||
-          new Set(rows.map(row=>row.playerId)).size!==rows.length)return null;
-        games.set(game.sessionHash,rows);
+        if(typeof game?.sessionHash!=='string'||!game.sessionHash||games.has(game.sessionHash))return null;
+        const {sessionHash,date,players,finalResults}=game;
+        games.set(sessionHash,{sessionHash,date,players,finalResults});
       }
-      if(games.size===total)return completedStatistics(games.values());
+      if(games.size===total){
+        const all=[...games.values()];
+        const catalogue=all.map(game=>normalizeFinishedSession(game,eventId)).filter(Boolean);
+        const results=all.map(game=>game.finalResults);
+        const valid=results.every(rows=>Array.isArray(rows)&&rows.length&&rows.every(row=>validId(row?.playerId))&&
+          new Set(rows.map(row=>row.playerId)).size===rows.length);
+        return {catalogue,complete:catalogue.length===all.length,statistics:valid?completedStatistics(results):null};
+      }
       if(!pageGames.length||games.size>total)return null;
     }
     return null;

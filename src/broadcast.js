@@ -48,6 +48,7 @@ export class BroadcastState {
     const slot = this.current;
     if (!slot) throw new Error('Партия не выбрана');
     const first = !slot.initialized;
+    if (metadata.archive) slot.pendingEvents = [];
     const active = new Set(game.entries.map(entry => String(entry.id)));
     let cancellation = false;
     for (const [id, item] of Object.entries(slot.technicalEventState)) {
@@ -73,7 +74,7 @@ export class BroadcastState {
         }
         const queued=slot.pendingEvents.find(value=>value.id===entry.id);
         if(queued) {queued.snapshot=snapshot;queued.kind=kind;queued.sequence=entry.sequence;}
-        else if (!first && kind) slot.pendingEvents.push({ id: entry.id, kind, sequence: entry.sequence, registeredAt: entry.registeredAt, snapshot, status: 'pending' });
+        else if (!first && kind && !metadata.archive) slot.pendingEvents.push({ id: entry.id, kind, sequence: entry.sequence, registeredAt: entry.registeredAt, snapshot, status: 'pending' });
       }
     }
     this.authoritativeGameState = copy(game);

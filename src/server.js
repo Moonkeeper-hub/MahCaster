@@ -10,7 +10,7 @@ import {RiichiDemoProvider} from './demo-riichi.js';
 import {PantheonProvider,pantheonDefaults} from './pantheon-provider.js';
 import {riichiHandKey} from './riichi.js';
 import {BroadcastState} from './broadcast.js';
-import {beforeTour, catalogue, readSchedule} from './selection.js';
+import {beforePantheonTour, beforeTour, catalogue, readSchedule} from './selection.js';
 import {bundledSilhouettes, findSilhouette} from '../public/silhouettes.js';
 import {localRequest, sameOrigin, requestId, readJson, writeJson, log} from './local-http.js';
 
@@ -38,7 +38,7 @@ settings.theme=getTheme(settings.theme).id;
 settings.vsLayout=getLayout(getTheme(settings.theme),settings.vsLayout);
 const state={mode:'demo',ruleset:demoRuleset,provider:'demo',connection:'demo',error:null,lastSuccess:null,macraUrl:saved.macraUrl||'',pantheonUrls:saved.pantheonUrls??pantheonDefaults,eventId:1,gameId:null,manualRound:demo.data.round,manualTable:1,events:[],games:[],ratings:{ratings:[],below_minimum:[]},comments:saved.comments||{},penaltyComments:saved.penaltyComments||{},portraits:saved.portraits||{},seatMap:saved.seatMap||{},settings,scroll:{standings:{paused:false,position:0},tables:{paused:false,position:0}},simulating:false};
 let setupAttempt=0;
-const newSetup = () => ({provider:null,attempt:++setupAttempt,stage:'disconnected',error:null,events:[],eventId:null,games:[],restoreGameId:null,scheduleRevision:0});
+const newSetup = () => ({provider:null,attempt:++setupAttempt,stage:'disconnected',error:null,events:[],eventId:null,games:[],restoreGameId:null,scheduleRevision:0,historyComplete:null});
 let liveSetup = newSetup();
 let portraitFlips=saved.portraitFlips||{};
 const mcrAssignments={comments:state.comments,portraits:state.portraits,portraitFlips};
@@ -165,7 +165,8 @@ async function refreshRatings(){
 async function refreshTables(){
   if(tablesBusy)return tablesBusy;
   const generation=activeGeneration;
-  tablesBusy=(async()=>{offline();const source=provider;const list=await source.listGames(state.eventId,['live']);
+  tablesBusy=(async()=>{offline();const source=provider;
+    const list=source.listTables?await source.listTables(state.eventId):await source.listGames(state.eventId,['live']);
     if(generation!==activeGeneration)return;
     state.games=source===demo?demo.listGames(true).games.filter(game=>game.tournamentRound===state.manualRound):source.ruleset==='riichi'?list.games:
       [...catalogue(list.games,activeSchedule),...state.games.filter(game=>game.status==='ended'&&!list.games.some(live=>live.id===game.id))];
@@ -173,36 +174,39 @@ async function refreshTables(){
   })().catch(error=>{if(generation===activeGeneration)failure(error,'tables');}).finally(()=>{tablesBusy=null;send();});
   return tablesBusy;
 }
-async function fetchGame(){
+const archiveOnAir=()=>state.provider==='pantheon'&&engine.authoritativeGameState?.status==='ended';
+async function fetchGame(refresh=false){
   if(!state.gameId)throw new Error('Партия не выбрана');offline();
   if(provider===demo&&demoRuleset==='mcr')return adaptGame(await demo.game(state.gameId,state.eventId));
-  return provider.game(state.gameId,state.eventId,engine.authoritativeGameState?.status);
+  return provider.game(state.gameId,state.eventId,engine.authoritativeGameState?.status,{refresh});
 }
 let activeSchedule=null, activePreTour=null;
 function snapshotMetadata(game){
   const preRoundRatings=provider===demo?demo.data.preRoundRatings?.[state.manualRound]||null:activePreTour;
   return {tournament:state.events.find(e=>e.id===state.eventId)?.name,round:state.manualRound,table:state.manualTable,
-    preRoundRatings,provenance:preRoundRatings?'рейтинг до тура':'рейтинг до тура недоступен',comments:state.comments,
+    preRoundRatings,provenance:preRoundRatings?(state.provider==='pantheon'?'завершённые партии предыдущих туров':'рейтинг до тура'):state.provider==='pantheon'?'предтуровые данные недоступны':'рейтинг до тура недоступен',comments:state.comments,
     portraits:state.portraits,portraitFlips,physicalSeats:game.players.map((p,i)=>state.seatMap[`${engine.key}:${i}`]||p.id)};
 }
-function ingestGame(game){
+function ingestGame(game,{archive=false}={}){
   const key=riichiHandKey(game);
   if(key!==handVisual.key)handVisual={key,marks:[],tiles:[]};
-  return engine.ingest(game,state.eventId,snapshotMetadata(game));
+  return engine.ingest(game,state.eventId,{...snapshotMetadata(game),archive});
 }
-async function refreshGame({sync=false}={}){
+async function refreshGame({sync=false,refresh=false}={}){
   if(gameBusy){
     const generation=activeGeneration, key=engine.key;
     const refreshed=await gameBusy;
     if(generation!==activeGeneration||key!==engine.key)return false;
-    if(sync||(!refreshed&&!engine.authoritativeGameState))return refreshGame({sync});
+    if(sync||(!refreshed&&!engine.authoritativeGameState))return refreshGame({sync,refresh});
     return refreshed;
   }
   const key=engine.key, generation=activeGeneration;
   const current=()=>key===engine.key&&generation===activeGeneration;
-  gameBusy=(async()=>{try{const game=await fetchGame();if(!current())return false;
+  const archive=archiveOnAir();
+  gameBusy=(async()=>{try{const game=await fetchGame(refresh);if(!current())return false;
+    if(archive&&game.table!=null&&!activeSchedule?.assignments.some(row=>row.gameId===game.id))state.manualTable=game.table;
     const previousError=state.connection==='error';
-    const changes=ingestGame(game);success();
+    const changes=ingestGame(game,{archive});success();
     if(sync || (previousError&&engine.pendingSync)){engine.sync(game);if(!sync&&previousError&&engine.programState.phase==='hidden'&&!plateTransitionPending)platesVisible=true;}
     if(changes.cancellation){engine.pendingSync=true;if(changes.cancelledOnAir)setTimeout(()=>changeProgram(null,true),0);else if(engine.programState.phase==='hidden')engine.sync(game);}
     const onAir=engine.broadcastGameState;
@@ -234,7 +238,7 @@ async function loadLiveEvents(candidate){
 async function connectLive(body){
   const type=body.type==='connect-pantheon'?'pantheon':'macra';
   if(liveCandidate?.api!==provider)liveCandidate?.api?.cancel?.();
-  const candidate={api:null,user:null};
+  const candidate={api:null,user:null,historyByEvent:new Map()};
   liveCandidate=candidate;
   liveSetup={...newSetup(),provider:type};
   setupStage('validating');
@@ -278,26 +282,38 @@ async function chooseLiveEvent(eventId,{refresh=false,restoreGameId=null}={}){
   const event=liveSetup.events.find(item=>item.id===Number(eventId));
   if(!event)throw new Error('Выберите доступный турнир.');
   const key=scheduleKey(candidate,event.id);
-  Object.assign(liveSetup,{eventId:event.id,games:[],restoreGameId:null});
+  Object.assign(liveSetup,{eventId:event.id,games:[],restoreGameId:null,historyComplete:null});
   setupStage('loading-games');
   try{
-    let games=refresh?null:candidate.gamesByEvent.get(event.id);
-    if(!games){({games}=await candidate.api.listGames(event.id,event.finished_at?['ended']:undefined));}
+    const pantheon=candidate.api.ruleset==='riichi';
+    let games=refresh||pantheon?null:candidate.gamesByEvent.get(event.id);
+    if(!games){
+      const listing=await candidate.api.listGames(event.id,pantheon?{refresh,finished:event.finished}:event.finished_at?['ended']:undefined);
+      games=listing.games;
+      if(pantheon)candidate.historyByEvent.set(event.id,listing.historyComplete);
+    }
     if(candidate!==liveCandidate)return;
     candidate.gamesByEvent.set(event.id,games);
-    liveSetup.games=candidate.api.ruleset==='riichi'?games:catalogue(games,liveSchedules[key]);
+    liveSetup.games=catalogue(games,liveSchedules[key],{pantheon});
+    if(pantheon)liveSetup.historyComplete=candidate.historyByEvent.get(event.id);
     if(liveSetup.games.some(game=>game.id===restoreGameId))liveSetup.restoreGameId=restoreGameId;
     setupStage('choose-game');
   }catch(error){setupFailure(candidate,error);}
 }
 function importSchedule(input){
   const candidate=liveCandidate;
-  if(setupBusy()||!candidate?.user||!liveSetup.eventId||candidate.api.ruleset==='riichi')throw new Error('Сначала загрузите партии MaCRa.');
+  if(setupBusy()||!candidate?.user||!liveSetup.eventId)throw new Error('Сначала загрузите партии турнира.');
   const games=candidate.gamesByEvent.get(liveSetup.eventId);
   if(!games)throw new Error('Сначала загрузите партии турнира.');
-  const schedule=readSchedule(input);
+  const pantheon=candidate.api.ruleset==='riichi';
+  const schedule=readSchedule(input,{pantheon});
+  if(pantheon){
+    const hashes=new Set(games.map(game=>game.id));
+    if(schedule.assignments.some(row=>!hashes.has(row.gameId)))
+      throw new Error('В рассадке есть sessionHash, которого нет в каталоге выбранного турнира.');
+  }
   liveSchedules[scheduleKey(candidate,liveSetup.eventId)]=schedule;
-  liveSetup.games=catalogue(games,schedule);
+  liveSetup.games=catalogue(games,schedule,{pantheon});
   liveSetup.restoreGameId=null;
   liveSetup.scheduleRevision++;
   setupStage('choose-game');
@@ -310,7 +326,7 @@ async function applyLiveGame(body){
   const selected=liveSetup.games.find(item=>String(item.id)===String(body.gameId));
   if(!selected)throw new Error('Выберите партию из доступного списка.');
   const ruleset=candidate.api.ruleset??'mcr';
-  const {tournamentRound:round,table}=selected;
+  const {tournamentRound:round}=selected;
   setupStage('loading-game');
   try{
     candidate.api.cancelGame?.();
@@ -323,16 +339,23 @@ async function applyLiveGame(body){
     useAssignments(ruleset==='riichi'?candidate.namespace+':'+eventId:null);
     activeSchedule=liveSchedules[scheduleKey(candidate,eventId)]||null;
     const event=liveSetup.events.find(item=>item.id===eventId);
-    activePreTour=ruleset==='mcr'?preTourRating(candidate,event,activeSchedule,round):null;
+    if(ruleset==='riichi'&&game.table!=null){
+      const raw=candidate.gamesByEvent.get(eventId).find(item=>item.id===selected.id);
+      if(raw)raw.table=game.table;
+      const manual=activeSchedule?.assignments.some(row=>row.gameId===selected.id);
+      if(!manual)selected.table=game.table;
+    }
+    activePreTour=ruleset==='mcr'?preTourRating(candidate,event,activeSchedule,round):
+      beforePantheonTour(liveSetup.games,activeSchedule,round,liveSetup.historyComplete);
     liveSelections[candidate.namespace]={eventId,gameId:game.id};
     liveSetup.restoreGameId=game.id;
-    Object.assign(state,{mode:'live',provider:ruleset==='riichi'?'pantheon':'macra',ruleset,eventId,gameId:game.id,manualRound:round,manualTable:table,events:liveSetup.events,
+    Object.assign(state,{mode:'live',provider:ruleset==='riichi'?'pantheon':'macra',ruleset,eventId,gameId:game.id,manualRound:round,manualTable:selected.table,events:liveSetup.events,
       games:liveSetup.games,ratings:{ratings:[],below_minimum:[]},simulating:false});
     engine.select(eventId,game.id,`${candidate.namespace}:`);
     handVisual={key:null,marks:[],tiles:[]};
     engine.previewState={type:null,eventId:null,commandId:0};
     resetPolling();
-    ingestGame(game);
+    ingestGame(game,{archive:ruleset==='riichi'&&game.status==='ended'});
     engine.fixTourSnapshot(snapshotMetadata(game));
     engine.sync(game);
     platesVisible=true;
@@ -370,12 +393,16 @@ async function switchToDemo(ruleset=demoRuleset){
 function clearTimers(){clearTimeout(timer);clearTimeout(holdTimer);timer=null;holdTimer=null;}
 function duration(type,phase){return animationTime(getTheme(settings.theme),settings,type,phase);}
 function scheduleAuto(){const p=engine.programState;const kind=p.type;if(kind==='riichi'){const id=p.commandId;holdTimer=setTimeout(()=>{if(engine.programState.commandId===id)changeProgram(null);},2400);return;}if(!['result','penalty'].includes(kind))return;const enabled=kind==='result'?settings.resultAutoHide:settings.penaltyAutoHide;if(!enabled)return;const ms=1000*(kind==='result'?settings.resultDuration:settings.penaltyDuration);p.until=Date.now()+ms;const id=p.commandId;holdTimer=setTimeout(()=>{if(engine.programState.commandId===id)changeProgram(null);},ms);}
-async function finishExit(commandId){const p=engine.programState;if(p.phase!=='exiting'||p.commandId!==commandId)return;clearTimeout(timer);const next=p.next;const oldType=p.type,oldEvent=p.eventId;engine.programState={phase:'hidden',type:null,commandId:p.commandId};if(['result','penalty'].includes(oldType)){if(oldEvent!=null)engine.processed(oldEvent);engine.pendingSync=true;await refreshGame({sync:true});}else if(engine.pendingSync)await refreshGame({sync:true});if(commandId!==engine.programState.commandId)return;if(next){platesVisible=false;await activate(next);}else {save();const serial=transitionSerial;await processAuto();if(serial===transitionSerial&&engine.programState.phase==='hidden')platesVisible=!engine.pendingSync;send();}}
+async function syncAfterResult(){
+  if(archiveOnAir())engine.sync(engine.authoritativeGameState);
+  else {engine.pendingSync=true;await refreshGame({sync:true});}
+}
+async function finishExit(commandId){const p=engine.programState;if(p.phase!=='exiting'||p.commandId!==commandId)return;clearTimeout(timer);const next=p.next;const oldType=p.type,oldEvent=p.eventId;engine.programState={phase:'hidden',type:null,commandId:p.commandId};if(['result','penalty'].includes(oldType)){if(oldEvent!=null)engine.processed(oldEvent);await syncAfterResult();}else if(engine.pendingSync)await refreshGame({sync:true});if(commandId!==engine.programState.commandId)return;if(next){platesVisible=false;await activate(next);}else {save();const serial=transitionSerial;await processAuto();if(serial===transitionSerial&&engine.programState.phase==='hidden')platesVisible=!engine.pendingSync;send();}}
 async function activate(next){const id=next.commandId;engine.programState={...next,phase:'entering'};if(next.type==='standings')await refreshRatings();if(next.type==='tables')await refreshTables();if(engine.programState.commandId!==id)return;send();const ms=duration(next.type,'entering');timer=setTimeout(()=>{if(engine.programState.commandId!==id)return;engine.programState.phase='visible';scheduleAuto();send();},ms);save();}
-async function changeProgram(next,immediate=false){clearTimers();const serial=++transitionSerial;plateTransitionPending=false;const current=engine.programState;if(immediate){engine.programState={phase:'hidden',type:null,commandId:++engine.nextCommand};if(['result','penalty'].includes(current.type)){if(current.eventId!=null)engine.processed(current.eventId);engine.pendingSync=true;await refreshGame({sync:true});}if(serial===transitionSerial){if(next){platesVisible=false;await activate(next);}else platesVisible=!engine.pendingSync;}send();save();return;}if(current.phase==='hidden'){if(next){plateTransitionPending=true;platesVisible=false;send();if(settings.animations)await new Promise(resolve=>setTimeout(resolve,getTheme(settings.theme).animation.compactExit/settings.speed));if(serial===transitionSerial){plateTransitionPending=false;await activate(next);}}else{platesVisible=!engine.pendingSync;send();}return;}const id=++engine.nextCommand;engine.programState={...current,phase:'exiting',commandId:id,next};send();timer=setTimeout(()=>finishExit(id),duration(current.type,'exiting')+300);}
+async function changeProgram(next,immediate=false){clearTimers();const serial=++transitionSerial;plateTransitionPending=false;const current=engine.programState;if(immediate){engine.programState={phase:'hidden',type:null,commandId:++engine.nextCommand};if(['result','penalty'].includes(current.type)){if(current.eventId!=null)engine.processed(current.eventId);await syncAfterResult();}if(serial===transitionSerial){if(next){platesVisible=false;await activate(next);}else platesVisible=!engine.pendingSync;}send();save();return;}if(current.phase==='hidden'){if(next){plateTransitionPending=true;platesVisible=false;send();if(settings.animations)await new Promise(resolve=>setTimeout(resolve,getTheme(settings.theme).animation.compactExit/settings.speed));if(serial===transitionSerial){plateTransitionPending=false;await activate(next);}}else{platesVisible=!engine.pendingSync;send();}return;}const id=++engine.nextCommand;engine.programState={...current,phase:'exiting',commandId:id,next};send();timer=setTimeout(()=>finishExit(id),duration(current.type,'exiting')+300);}
 async function showEvent(id,replay=false,allowCached=false){
   const queued=engine.queueEvent(id);let snapshot=queued?.snapshot||engine.result(id);if(!snapshot)throw new Error('Событие отсутствует или отменено');
-  if(replay){const ok=await refreshGame();if(!ok&&!allowCached)throw new Error('Нет связи для проверки результата. Для показа копии включите подтверждение кеша.');snapshot=engine.result(id);if(!snapshot)throw new Error('Результат отменён');}
+  if(replay&&!archiveOnAir()){const ok=await refreshGame();if(!ok&&!allowCached)throw new Error('Нет связи для проверки результата. Для показа копии включите подтверждение кеша.');snapshot=engine.result(id);if(!snapshot)throw new Error('Результат отменён');}
   const type=queued?.kind||'result';await changeProgram(engine.prepare(type,id,replay));
 }
 async function processAuto(){if(engine.programState.phase!=='hidden')return;const item=engine.current?.pendingEvents[0];if(item && (item.kind==='penalty'?settings.penaltyAutoShow:settings.resultAutoShow))await showEvent(item.id);}
@@ -408,7 +435,7 @@ async function command(body){
     case 'exit-complete': if(body.target==='program')await finishExit(Number(body.commandId));break;
     case 'emergency': await changeProgram(null,true);break;
     case 'skip': {const item=engine.queueEvent(body.id);if(!item)throw new Error('Событие отсутствует');engine.processed(item.id);engine.pendingSync=true;if(engine.programState.phase==='hidden')await refreshGame({sync:true});break;}
-    case 'sync': engine.pendingSync=true;if(await refreshGame({sync:true})&&engine.programState.phase==='hidden'&&!plateTransitionPending)platesVisible=true;break;
+    case 'sync': engine.pendingSync=true;if(await refreshGame({sync:true,refresh:archiveOnAir()})&&engine.programState.phase==='hidden'&&!plateTransitionPending)platesVisible=true;break;
     case 'refresh-ratings': await refreshRatings();break;
     case 'refresh-tables': await refreshTables();break;
     case 'refresh-games': {

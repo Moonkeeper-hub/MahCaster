@@ -1,28 +1,42 @@
+import {completedStatistics} from './riichi-standings.js';
+
 export const positiveId = value => Number.isSafeInteger(value) && value > 0;
 
-export function readSchedule(input) {
+export function readSchedule(input,{pantheon=false}={}) {
   if (!input || typeof input.complete !== 'boolean' || !Array.isArray(input.assignments)) {
     throw new Error('В рассадке нужны complete и массив assignments.');
   }
   const slots = new Set(), ids = new Set();
   const assignments = input.assignments.map(row => {
-    const {gameId, round, table} = row ?? {};
-    if (![gameId, round, table].every(positiveId)) throw new Error('gameId, round и table должны быть целыми положительными числами.');
+    const {gameId, sessionHash, round, table} = row ?? {};
+    const id=pantheon ? sessionHash : gameId;
+    if (![round,table].every(positiveId) || (pantheon ? typeof id!=='string'||!id||id.length>256 : !positiveId(id)))
+      throw new Error(pantheon?'Укажите sessionHash и положительные целые round и table.':'gameId, round и table должны быть целыми положительными числами.');
     const slot = `${round}:${table}`;
-    if (ids.has(gameId) || slots.has(slot)) throw new Error('В рассадке повторяется партия или стол внутри тура.');
-    ids.add(gameId);
+    if (ids.has(id) || slots.has(slot)) throw new Error('В рассадке повторяется партия или стол внутри тура.');
+    ids.add(id);
     slots.add(slot);
-    return {gameId, round, table};
+    return {gameId:id, round, table};
   });
   return {complete:input.complete, assignments};
 }
 
-export function catalogue(games, schedule) {
+export function catalogue(games, schedule, {pantheon=false}={}) {
   const byId = new Map((schedule?.assignments || []).map(row => [row.gameId, row]));
   return [...new Map(games.map(game => [game.id,game])).values()].map(game => {
     const entry = byId.get(game.id);
-    return {...game, tournamentRound:entry?.round ?? null, table:entry?.table ?? null};
+    return {...game, tournamentRound:entry?.round ?? null, table:entry?.table ?? (pantheon?game.table:null)};
   });
+}
+
+export function beforePantheonTour(games,schedule,round,historyComplete) {
+  if(!historyComplete||!schedule?.complete||!positiveId(round)||games.some(game=>game.tournamentRound===null))return null;
+  const previous=games.filter(game=>game.tournamentRound<round);
+  if(previous.some(game=>game.status!=='ended'||game.finalResults?.length!==4||
+    !game.players.every(player=>game.finalResults.some(row=>row.playerId===player.id &&
+      Number.isSafeInteger(row.score)&&positiveId(row.place)&&row.place<=4))))return null;
+  const statistics=completedStatistics(previous.map(game=>game.finalResults));
+  return {ratings:[...statistics].map(([player_id,stats])=>({player_id,...stats})),below_minimum:[]};
 }
 
 const placePoints = [4, 2, 1, 0];

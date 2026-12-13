@@ -6,6 +6,8 @@ import fs from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {setTimeout as sleep} from 'node:timers/promises';
+import {createRequire} from 'node:module';
+import vm from 'node:vm';
 import {PantheonProvider} from '../src/pantheon-provider.js';
 import {normalizePantheonGame} from '../src/pantheon-model.js';
 
@@ -36,6 +38,7 @@ const bodyOf=async req=>{const chunks=[];for await(const chunk of req)chunks.pus
 async function mock(t) {
   const calls=[];
   const data={overview:ready,rows:[],observer:false,sanma:false,denied:false,expire:false,loss:false,
+    tables:[table],events:[{id:81,title:'Турнир на тестовом стенде'}],sessions:new Map(),roundsByGame:new Map(),
     finished:[],ratings:[{id:101,title:names[1],rating:22.3,gamesPlayed:4},{id:100,title:names[0],rating:-15.5,gamesPlayed:4}]};
   const token='mock-private-token';
   const frey=await listener(async(req,res)=>{
@@ -56,11 +59,11 @@ async function mock(t) {
     if(data.expire)return output(res,401,{code:'unauthenticated',msg:token});
     if(data.loss){res.destroy();return;}
     const responses={
-      GetEvents:{total:1,events:[{id:81,title:'Турнир на тестовом стенде'}]},
+      GetEvents:{total:data.events.length,events:data.events},
       GetGameConfig:{rulesetConfig:{startPoints:27000,withSanma:data.sanma,withMultiYakumans:true,doubleYakuman:[45]}},
-      GetTablesState:{tables:[table]},
-      GetSessionOverview:data.overview,
-      GetAllRounds:{rounds:data.rows},
+      GetTablesState:{tables:data.tables},
+      GetSessionOverview:data.sessions.get(body.sessionHash)??data.overview,
+      GetAllRounds:{rounds:data.roundsByGame.get(body.sessionHash)??data.rows},
       GetLastRoundByHash:{round:data.rows.at(-1)},
       GetRatingTable:{list:data.ratings},
       GetLastGames:{totalGames:data.finished.length,games:data.finished.slice(body.offset,body.offset+body.limit)},
@@ -190,6 +193,19 @@ test('observer methods are optional and sanma is rejected before selecting any t
   await assert.rejects(other.listGames(81),/санма/);
 });
 
+test('Unsupported observer is probed again only after authentication',async t=>{
+  const {calls,options}=await mock(t);
+  const api=new PantheonProvider(options);
+  await api.login('demo@example.test','mock-pass');
+  await api.listTables(81);
+  await api.listTables(81);
+  const probes=()=>calls.filter(call=>call.method==='GetObservedTables').length;
+  assert.equal(probes(),1);
+  await api.login('demo@example.test','mock-pass');
+  await api.listTables(81);
+  assert.equal(probes(),2);
+});
+
 test('multiple winners, unknown yaku, yakuman and omitted payments are preserved without invented values',()=>{
   const multi={...ron,round:{multiron:{loserId:103,roundIndex:1,wins:[
     {winnerId:101,yaku:[45],han:13,fu:40},{winnerId:102,yaku:[23],han:1,fu:30,openHand:true,akadora:2},
@@ -228,7 +244,7 @@ test('MahCaster opens Pantheon standings on demand, keeps the VS snapshot and re
   const ratingCalls=()=>calls.filter(call=>['GetRatingTable','GetLastGames'].includes(call.method)).map(call=>call.method);
   await post({type:'refresh-ratings'});
   await post({type:'show',target:'preview',key:'vs'});
-  assert.deepEqual(ratingCalls(),[]);
+  assert.deepEqual(ratingCalls(),['GetLastGames']);
   data.ratings[0].gamesPlayed=1;
   data.ratings[0].avgPlace=2;
   data.finished=[{sessionHash:'prior-final',finalResults:[{playerId:101,score:29500,place:2}]}];
@@ -236,17 +252,152 @@ test('MahCaster opens Pantheon standings on demand, keeps the VS snapshot and re
   const withRating=await state();
   assert.equal(withRating.ratings.ratings[0].completedGameScore,29500);
   assert.deepEqual(withRating.vsSnapshot,active.vsSnapshot);
-  assert.deepEqual(ratingCalls(),['GetRatingTable','GetLastGames']);
+  assert.deepEqual(ratingCalls(),['GetLastGames','GetRatingTable','GetLastGames']);
   await post({type:'refresh-ratings'});
-  assert.deepEqual(ratingCalls(),['GetRatingTable','GetLastGames','GetRatingTable']);
+  assert.deepEqual(ratingCalls(),['GetLastGames','GetRatingTable','GetLastGames','GetRatingTable']);
   await post({type:'hide',target:'preview'});
   data.rows=[ron];data.overview={...ready,state:{...ready.state,scores:ron.scores}};
   await post({type:'settings',values:{gamePoll:1}});
   for(let i=0;i<100&&!(await state()).pendingEvents.length;i++)await sleep(25);
   assert.equal((await state()).pendingEvents[0].snapshot.outcome,'ron');
-  assert.deepEqual(ratingCalls(),['GetRatingTable','GetLastGames','GetRatingTable']);
+  assert.deepEqual(ratingCalls(),['GetLastGames','GetRatingTable','GetLastGames','GetRatingTable']);
   await post({type:'mode',mode:'demo',ruleset:'mcr'});
   assert.equal((await state()).provider,'demo');
   assert.equal((await state()).pendingEvents.length,0);
   assert.doesNotMatch(await fs.readFile(join(temp,'local.json'),'utf8'),/mock-pass|mock-private-token/);
+});
+
+test('Pantheon archive lists all sessions and uses confirmed tours without mixing results or polling historical tables',async t=>{
+  const {options,data,calls}=await mock(t);
+  data.events[0].finished=true;
+  const schedule={complete:true,assignments:[]};
+  for(let turn=1;turn<=3;turn++){
+    for(let tableNo=1;tableNo<=2;tableNo++){
+      const sessionHash=`finished-${turn}-${tableNo}`;
+      const result=[30000+turn*1000+tableNo*100,25000,25000,20000-turn*1000-tableNo*100];
+      const round=tableNo===1?ron:other;
+      schedule.assignments.push({sessionHash,round:turn,table:tableNo});
+      data.finished.push({sessionHash,date:`2026-01-17 1${turn}:00:00`,players:seats,
+        finalResults:points(result).map((score,index)=>({...score,place:index+1}))});
+      data.sessions.set(sessionHash,{...ready,tableIndex:tableNo,state:{...ready.state,finished:true,scores:points(result)}});
+      data.roundsByGame.set(sessionHash,[{...round,sessionHash,scores:points(result)}]);
+    }
+  }
+  // The spectator endpoint exposes only the two most recent tables.
+  data.tables=data.finished.slice(-2).map((game,index)=>({...table,sessionHash:game.sessionHash,
+    tableIndex:index+1,status:'SESSION_STATUS_FINISHED'}));
+  data.ratings=seats.map(player=>({id:player.id,title:player.title,gamesPlayed:6,rating:1}));
+  const reserve=await listener((req,res)=>res.end());
+  const base=reserve.base;
+  await reserve.close();
+  const dir=await fs.mkdtemp(join(tmpdir(),'mahcaster-pantheon-archive-'));
+  const child=spawn(process.execPath,['src/server.js'],{env:{...process.env,PORT:new URL(base).port,
+    BROADCAST_DATA:join(dir,'local.json')},windowsHide:true,stdio:'ignore'});
+  t.after(async()=>{const exit=new Promise(resolve=>child.once('exit',resolve));child.kill();await exit;await fs.rm(dir,{recursive:true,force:true});});
+  for(let i=0;i<100;i++){if(await fetch(base+'/api/identity').then(r=>r.ok).catch(()=>false))break;await sleep(25);}
+  const read=()=>fetch(base+'/api/state').then(r=>r.json());
+  const post=async value=>{
+    const response=await fetch(base+'/api/command',{method:'POST',
+      headers:{origin:base,'Content-Type':'application/json'},body:JSON.stringify(value)});
+    assert.equal(response.status,200,await response.text());
+  };
+  const requests=method=>calls.filter(call=>call.method===method);
+  await post({type:'connect-pantheon',...options,email:'demo@example.test',password:'mock-pass'});
+  await post({type:'event',eventId:81});
+  let state=await read();
+  assert.equal(state.liveSetup.events[0].finished,true);
+  assert.equal(state.liveSetup.historyComplete,true);
+  assert.equal(state.liveSetup.games.length,6);
+  assert.ok(state.liveSetup.games.every(game=>game.tournamentRound===null));
+  assert.equal(state.liveSetup.games.find(game=>game.id==='finished-1-2').table,null);
+  assert.equal(requests('GetObservedTables').length,1);
+  assert.equal(requests('GetAllRounds').length,0);
+  assert.equal(requests('GetLastGames').length,1);
+  await post({type:'select',gameId:'finished-1-2'});
+  assert.equal((await read()).manualTable,2);
+  assert.equal((await read()).manualRound,null);
+  await post({type:'schedule',schedule});
+  assert.deepEqual([...new Set((await read()).liveSetup.games.map(game=>game.tournamentRound))].sort(),[1,2,3]);
+  if(process.env.MACRA_TEST_JSDOM){
+    const {JSDOM}=createRequire(import.meta.url)(process.env.MACRA_TEST_JSDOM);
+    const url=base+'/control';
+    const dom=new JSDOM(await fetch(url).then(r=>r.text()),{url,runScripts:'outside-only',pretendToBeVisual:true});
+    const {window}=dom,{document}=window;
+    const sockets=[];
+    window.WebSocket=class extends WebSocket{
+      constructor(...args){super(...args);sockets.push(this);}
+    };
+    window.scrollTo=()=>{};
+    const modules=new Map();
+    const load=(file,parent)=>{
+      const id=new URL(file,parent?.identifier??url).href;
+      if(!modules.has(id))modules.set(id,fetch(id).then(async response=>{
+        assert.ok(response.ok,id);
+        return new vm.SourceTextModule(await response.text(),{identifier:id,context:dom.getInternalVMContext()});
+      }));
+      return modules.get(id);
+    };
+    try {
+      const entry=await load('/app.js');
+      await entry.link(load);
+      await entry.evaluate();
+      for(let i=0;i<80&&!document.querySelector('#round option[value="3"]');i++)await sleep(25);
+      for(const turn of ['1','2','3']){
+        const select=document.querySelector('#round');
+        select.value=turn;
+        select.dispatchEvent(new window.Event('change',{bubbles:true}));
+        const options=[...document.querySelectorAll('#game option')].slice(1);
+        assert.deepEqual(options.map(option=>option.value),[`finished-${turn}-1`,`finished-${turn}-2`]);
+        assert.ok(options.every(option=>option.textContent.includes('завершена')));
+      }
+    } finally {
+      for(const socket of sockets){socket.onclose=null;socket.close();}
+      window.close();
+    }
+  }
+  await post({type:'settings',values:{animations:false,gamePoll:1,resultAutoShow:true}});
+  await post({type:'select',gameId:'finished-2-1'});
+  state=await read();
+  assert.equal(state.game.status,'ended');
+  assert.equal(state.manualRound,2);
+  assert.equal(state.manualTable,1);
+  assert.equal(state.vsSnapshot.ratings.ratings.find(row=>row.player_id===100).completedGameScore,62300);
+  assert.equal(state.vsSnapshot.ratings.ratings.find(row=>row.player_id===101).averagePlace,2);
+  assert.equal(state.vsSnapshot.ratings.ratings[0].rank,undefined);
+  assert.deepEqual(state.pendingEvents,[]);
+  assert.equal(state.diagnostics.cycles.game,false);
+  assert.equal(state.resultCache[0].outcome,'ron');
+  assert.deepEqual(state.resultCache[0].payments.direct,ron.payments.direct);
+  const final=state.broadcastGameState.players;
+  await post({type:'show',key:'result',resultId:state.resultCache[0].id});
+  await post({type:'hide'});
+  const exit=(await read()).programState;
+  if(exit.phase==='exiting')await post({type:'exit-complete',target:'program',commandId:exit.commandId});
+  assert.deepEqual((await read()).broadcastGameState.players,final);
+  await post({type:'select',gameId:'finished-3-2'});
+  state=await read();
+  assert.equal(state.manualRound,3);
+  assert.equal(state.manualTable,2);
+  assert.equal(state.resultCache.length,1);
+  assert.equal(state.resultCache[0].gameId,'finished-3-2');
+  assert.equal(state.resultCache[0].outcome,'draw');
+  assert.deepEqual(state.riichiVisual,{marks:[],tiles:[]});
+  const overviews=requests('GetSessionOverview').length;
+  await sleep(1450);
+  assert.equal(requests('GetSessionOverview').length,overviews);
+  assert.deepEqual(requests('GetAllRounds').map(call=>call.body.sessionHash),[
+    'finished-1-2','finished-2-1','finished-3-2',
+  ]);
+  assert.equal(requests('GetLastRoundByHash').length,0);
+  data.roundsByGame.set('finished-3-2',[{...other,sessionHash:'finished-3-2'},{...ron,sessionHash:'finished-3-2'}]);
+  await post({type:'sync'});
+  state=await read();
+  assert.equal(state.resultCache.length,2);
+  assert.deepEqual(state.pendingEvents,[]);
+  assert.equal(state.programState.type,null);
+  assert.equal(requests('GetAllRounds').length,4);
+  await post({type:'show',target:'preview',key:'standings'});
+  assert.equal(requests('GetLastGames').length,1);
+  assert.equal((await read()).ratings.ratings[0].games,6);
+  assert.doesNotMatch(await fs.readFile(join(dir,'local.json'),'utf8'),/mock-pass|mock-private-token/);
 });
