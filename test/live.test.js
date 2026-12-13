@@ -244,7 +244,18 @@ test('operator panel displays an inline login rejection and reaches Live after e
   window.fetch=(url,options)=>fetch(new URL(url,documentUrl),options);
   window.scrollTo=()=>{};
   t.after(()=>{for(const socket of sockets){socket.onclose=null;socket.terminate();}window.close();});
-  const load=async file=>new vm.SourceTextModule(await (await fetch(new URL(file,documentUrl))).text(),{context:dom.getInternalVMContext()});
+  const modules=new Map();
+  const load=(file,parent)=>{
+    const url=new URL(file,parent?.identifier??documentUrl).href;
+    if(!modules.has(url)){
+      modules.set(url,(async()=>{
+        const response=await fetch(url);
+        assert.ok(response.ok,`Cannot load browser module ${url}: ${response.status}`);
+        return new vm.SourceTextModule(await response.text(),{context:dom.getInternalVMContext(),identifier:url});
+      })());
+    }
+    return modules.get(url);
+  };
   const module=await load('/app.js');
   await module.link(load);
   await module.evaluate();

@@ -78,6 +78,8 @@ test('видимость плашек централизована и не ме�
     await command({type:'settings',values:{animations:false}});
     await command({type:'show',target:'preview',key:'vs'});assert.equal((await state()).platesVisible,true);
     for(const key of ['vs','standings','tables']){await command({type:'show',key});assert.equal((await state()).platesVisible,false);await command({type:'hide'});const exiting=await state();await command({type:'exit-complete',target:'program',commandId:exiting.programState.commandId});assert.equal((await state()).platesVisible,true);}
+    // Keep the exit observable even when the test runner shares CPU with browsers.
+    await command({type:'settings',values:{animations:true,speed:.25}});
     await command({type:'show',key:'vs'});await command({type:'show',key:'tables'});let s=await state();assert.equal(s.platesVisible,false);assert.equal(s.programState.phase,'exiting');await command({type:'exit-complete',target:'program',commandId:s.programState.commandId});s=await state();assert.equal(s.programState.type,'tables');assert.equal(s.platesVisible,false);
     await command({type:'emergency'});assert.equal((await state()).platesVisible,true);
     await command({type:'simulate',action:'penalty'});await command({type:'show-next'});assert.equal((await state()).platesVisible,false);await command({type:'simulate',action:'disconnect'});await command({type:'hide'});s=await state();await command({type:'exit-complete',target:'program',commandId:s.programState.commandId});s=await state();assert.equal(s.platesVisible,false);assert.equal(s.diagnostics.pendingSync,true);
