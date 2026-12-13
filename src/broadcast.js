@@ -81,7 +81,7 @@ export class BroadcastState {
       slot.initialized = true;
       if (!this.broadcastGameState) this.sync(game);
       if (!this.vsSnapshot) {
-        this.vsSnapshot = { gameId: game.id, tournament: metadata.tournament || '', round: metadata.round || null, table: metadata.table || null, players: copy(game.players), physicalSeats:copy(metadata.physicalSeats||game.players.map(p=>p.id)), ratings: metadata.preRoundRatings ? copy(metadata.preRoundRatings) : null, comments:copy(metadata.comments||{}), portraits:copy(metadata.portraits||{}), ratingBasis:'before-tour', provenance: metadata.provenance ?? (metadata.preRoundRatings ? 'предтуровой снимок' : 'рейтинг до тура недоступен') };
+        this.vsSnapshot = { gameId: game.id, tournament: metadata.tournament || '', round: metadata.round || null, table: metadata.table || null, players: copy(game.players), physicalSeats:copy(metadata.physicalSeats||game.players.map(p=>p.id)), ratings: metadata.preRoundRatings ? copy(metadata.preRoundRatings) : null, comments:copy(metadata.comments||{}), portraits:copy(metadata.portraits||{}), portraitFlips:copy(metadata.portraitFlips||{}), ratingBasis:'before-tour', provenance: metadata.provenance ?? (metadata.preRoundRatings ? 'предтуровой снимок' : 'рейтинг до тура недоступен') };
         slot.vsSnapshot = copy(this.vsSnapshot);
       }
     }

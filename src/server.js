@@ -14,6 +14,8 @@ import {beforeTour, catalogue, readSchedule} from './selection.js';
 import {bundledSilhouettes, findSilhouette} from '../public/silhouettes.js';
 import {localRequest, sameOrigin, requestId, readJson, writeJson, log} from './local-http.js';
 
+import {animationTime,getTheme,getLayout} from '../public/shared/theme-registry.js';
+
 const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..');
 const dataFile=process.env.BROADCAST_DATA || path.join(root,'data','state.json');
 const release=JSON.parse(await readFile(path.join(root,'release.json'),'utf8'));
@@ -31,7 +33,9 @@ const demos={mcr:new DemoProvider(saved.demo),riichi:new RiichiDemoProvider(save
 let demoRuleset=saved.demoRuleset==='riichi'?'riichi':'mcr';
 let demo=demos[demoRuleset], provider=demo, liveCandidate=null, activeGeneration=0;
 const engine=new BroadcastState(saved.engine);
-const settings={resultAutoShow:false,penaltyAutoShow:false,resultAutoHide:true,penaltyAutoHide:true,resultDuration:10,penaltyDuration:6,speed:1,resultSpeed:1,penaltySpeed:1,animations:true,scoreAnimation:true,gamePoll:3,standingsPoll:15,standingsScrollSpeed:30,tablesScrollSpeed:30,...saved.settings};
+const settings={resultAutoShow:false,penaltyAutoShow:false,resultAutoHide:true,penaltyAutoHide:true,resultDuration:10,penaltyDuration:6,speed:1,resultSpeed:1,penaltySpeed:1,animations:true,scoreAnimation:true,gamePoll:3,standingsPoll:15,standingsScrollSpeed:30,tablesScrollSpeed:30,theme:'manga',vsLayout:'diagonal',...saved.settings};
+settings.theme=getTheme(settings.theme).id;
+settings.vsLayout=getLayout(getTheme(settings.theme),settings.vsLayout);
 const state={mode:'demo',ruleset:demoRuleset,provider:'demo',connection:'demo',error:null,lastSuccess:null,macraUrl:saved.macraUrl||'',pantheonUrls:saved.pantheonUrls??pantheonDefaults,eventId:1,gameId:null,manualRound:demo.data.round,manualTable:1,events:[],games:[],ratings:{ratings:[],below_minimum:[]},comments:saved.comments||{},penaltyComments:saved.penaltyComments||{},portraits:saved.portraits||{},seatMap:saved.seatMap||{},settings,scroll:{standings:{paused:false,position:0},tables:{paused:false,position:0}},simulating:false};
 let setupAttempt=0;
 const newSetup = () => ({provider:null,attempt:++setupAttempt,stage:'disconnected',error:null,events:[],eventId:null,games:[],restoreGameId:null,scheduleRevision:0});
@@ -176,7 +180,7 @@ function snapshotMetadata(game){
   const preRoundRatings=provider===demo?demo.data.preRoundRatings?.[state.manualRound]||null:activePreTour;
   return {tournament:state.events.find(e=>e.id===state.eventId)?.name,round:state.manualRound,table:state.manualTable,
     preRoundRatings,provenance:preRoundRatings?'рейтинг до тура':'рейтинг до тура недоступен',comments:state.comments,
-    portraits:state.portraits,physicalSeats:game.players.map((p,i)=>state.seatMap[`${engine.key}:${i}`]||p.id)};
+    portraits:state.portraits,portraitFlips,physicalSeats:game.players.map((p,i)=>state.seatMap[`${engine.key}:${i}`]||p.id)};
 }
 function ingestGame(game){
   const key=riichiHandKey(game);
@@ -361,11 +365,11 @@ async function switchToDemo(ruleset=demoRuleset){
   if(engine.current)await refreshGame();
 }
 function clearTimers(){clearTimeout(timer);clearTimeout(holdTimer);timer=null;holdTimer=null;}
-function duration(type,phase){if(!settings.animations)return 0;const speed=type==='result'?settings.resultSpeed:type==='penalty'?settings.penaltySpeed:settings.speed;const ms=phase==='entering'?({vs:1300,result:850,penalty:650,standings:550,tables:550}[type]||550):500;return ms/speed;}
+function duration(type,phase){return animationTime(getTheme(settings.theme),settings,type,phase);}
 function scheduleAuto(){const p=engine.programState;const kind=p.type;if(kind==='riichi'){const id=p.commandId;holdTimer=setTimeout(()=>{if(engine.programState.commandId===id)changeProgram(null);},2400);return;}if(!['result','penalty'].includes(kind))return;const enabled=kind==='result'?settings.resultAutoHide:settings.penaltyAutoHide;if(!enabled)return;const ms=1000*(kind==='result'?settings.resultDuration:settings.penaltyDuration);p.until=Date.now()+ms;const id=p.commandId;holdTimer=setTimeout(()=>{if(engine.programState.commandId===id)changeProgram(null);},ms);}
 async function finishExit(commandId){const p=engine.programState;if(p.phase!=='exiting'||p.commandId!==commandId)return;clearTimeout(timer);const next=p.next;const oldType=p.type,oldEvent=p.eventId;engine.programState={phase:'hidden',type:null,commandId:p.commandId};if(['result','penalty'].includes(oldType)){if(oldEvent!=null)engine.processed(oldEvent);engine.pendingSync=true;await refreshGame({sync:true});}else if(engine.pendingSync)await refreshGame({sync:true});if(commandId!==engine.programState.commandId)return;if(next){platesVisible=false;await activate(next);}else {save();const serial=transitionSerial;await processAuto();if(serial===transitionSerial&&engine.programState.phase==='hidden')platesVisible=!engine.pendingSync;send();}}
 async function activate(next){const id=next.commandId;engine.programState={...next,phase:'entering'};if(next.type==='standings')await refreshRatings();if(next.type==='tables')await refreshTables();if(engine.programState.commandId!==id)return;send();const ms=duration(next.type,'entering');timer=setTimeout(()=>{if(engine.programState.commandId!==id)return;engine.programState.phase='visible';scheduleAuto();send();},ms);save();}
-async function changeProgram(next,immediate=false){clearTimers();const serial=++transitionSerial;plateTransitionPending=false;const current=engine.programState;if(immediate){engine.programState={phase:'hidden',type:null,commandId:++engine.nextCommand};if(['result','penalty'].includes(current.type)){if(current.eventId!=null)engine.processed(current.eventId);engine.pendingSync=true;await refreshGame({sync:true});}if(serial===transitionSerial){if(next){platesVisible=false;await activate(next);}else platesVisible=!engine.pendingSync;}send();save();return;}if(current.phase==='hidden'){if(next){plateTransitionPending=true;platesVisible=false;send();if(settings.animations)await new Promise(resolve=>setTimeout(resolve,220));if(serial===transitionSerial){plateTransitionPending=false;await activate(next);}}else{platesVisible=!engine.pendingSync;send();}return;}const id=++engine.nextCommand;engine.programState={...current,phase:'exiting',commandId:id,next};send();timer=setTimeout(()=>finishExit(id),duration(current.type,'exiting')+300);}
+async function changeProgram(next,immediate=false){clearTimers();const serial=++transitionSerial;plateTransitionPending=false;const current=engine.programState;if(immediate){engine.programState={phase:'hidden',type:null,commandId:++engine.nextCommand};if(['result','penalty'].includes(current.type)){if(current.eventId!=null)engine.processed(current.eventId);engine.pendingSync=true;await refreshGame({sync:true});}if(serial===transitionSerial){if(next){platesVisible=false;await activate(next);}else platesVisible=!engine.pendingSync;}send();save();return;}if(current.phase==='hidden'){if(next){plateTransitionPending=true;platesVisible=false;send();if(settings.animations)await new Promise(resolve=>setTimeout(resolve,getTheme(settings.theme).animation.compactExit/settings.speed));if(serial===transitionSerial){plateTransitionPending=false;await activate(next);}}else{platesVisible=!engine.pendingSync;send();}return;}const id=++engine.nextCommand;engine.programState={...current,phase:'exiting',commandId:id,next};send();timer=setTimeout(()=>finishExit(id),duration(current.type,'exiting')+300);}
 async function showEvent(id,replay=false,allowCached=false){
   const queued=engine.queueEvent(id);let snapshot=queued?.snapshot||engine.result(id);if(!snapshot)throw new Error('Событие отсутствует или отменено');
   if(replay){const ok=await refreshGame();if(!ok&&!allowCached)throw new Error('Нет связи для проверки результата. Для показа копии включите подтверждение кеша.');snapshot=engine.result(id);if(!snapshot)throw new Error('Результат отменён');}
@@ -417,7 +421,7 @@ async function command(body){
       }catch(error){setupFailure(candidate,error);}
       break;
     }
-    case 'settings': for(const key of Object.keys(settings))if(Object.hasOwn(body.values,key))settings[key]=body.values[key];for(const key of ['gamePoll','standingsPoll'])settings[key]=Math.max(1,Number(settings[key])||3);for(const key of ['speed','resultSpeed','penaltySpeed'])settings[key]=Math.max(.25,Math.min(3,Number(settings[key])||1));for(const key of ['resultDuration','penaltyDuration'])settings[key]=Math.max(1,Math.min(120,Number(settings[key])||6));break;
+    case 'settings': for(const key of Object.keys(settings))if(Object.hasOwn(body.values,key))settings[key]=body.values[key];settings.theme=getTheme(settings.theme).id;settings.vsLayout=getLayout(getTheme(settings.theme),settings.vsLayout);for(const key of ['gamePoll','standingsPoll'])settings[key]=Math.max(1,Number(settings[key])||3);for(const key of ['speed','resultSpeed','penaltySpeed'])settings[key]=Math.max(.25,Math.min(3,Number(settings[key])||1));for(const key of ['resultDuration','penaltyDuration'])settings[key]=Math.max(1,Math.min(120,Number(settings[key])||6));break;
     case 'select': {
       if(liveCandidate){await applyLiveGame(body);break;}
       if(provider!==demo)throw new Error('Войдите в MaCRa.');
@@ -428,8 +432,8 @@ async function command(body){
     case 'snapshot': {
       const game=engine.broadcastGameState;
       if(!game||!engine.vsSnapshot)throw new Error('Нет данных игры');
-      const {physicalSeats,comments,portraits}=snapshotMetadata(game);
-      engine.vsSnapshot={...engine.vsSnapshot,players:structuredClone(game.players),physicalSeats,comments:structuredClone(comments),portraits:structuredClone(portraits)};
+      const {physicalSeats,comments,portraits,portraitFlips}=snapshotMetadata(game);
+      engine.vsSnapshot={...engine.vsSnapshot,players:structuredClone(game.players),physicalSeats,comments:structuredClone(comments),portraits:structuredClone(portraits),portraitFlips:structuredClone(portraitFlips)};
       engine.current.vsSnapshot=structuredClone(engine.vsSnapshot);break;
     }
     case 'comment': state.comments[String(body.playerId)]=String(body.value||'').slice(0,120);break;
@@ -465,9 +469,12 @@ const mime={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=u
 const publicFiles=new Map([
   ['/app.js','app.js'], ['/assets.js','assets.js'], ['/silhouettes.js','silhouettes.js'], ['/style.css','style.css'],
   ['/shared/graphics.js','shared/graphics.js'],
-  ['/layouts/riichi/index.js','layouts/riichi/index.js'], ['/layouts/riichi/layout.css','layouts/riichi/layout.css'],
   ['/shared/program.js','shared/program.js'],
-  ['/layouts/mcr/index.js','layouts/mcr/index.js'], ['/layouts/mcr/layout.css','layouts/mcr/layout.css'],
+  ['/layouts/mcr/layout.css','themes/manga/layout.css'],
+  ...['riichi-controls.js','themes/manga/manifest.js','themes/manga/layout.css','shared/animation-controller.js',
+    'shared/rendering.js','shared/theme-registry.js','presentation/contracts.js','presentation/mcr.js',
+    'presentation/riichi.js','components/tiles.js','components/permanent.js','components/program-views.js']
+    .map(file=>['/'+file,file]),
   ['/diagnostics','diagnostics.html'], ['/diagnostics.js','diagnostics.js'], ['/client.js','client.js']
 ]);
 const pageRoutes=new Set(['/','/control','/preview','/preview/assets','/overlay/program','/overlay/round',

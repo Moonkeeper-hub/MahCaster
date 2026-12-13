@@ -1,11 +1,62 @@
-export function createProgramRenderer({app,isPreview,isProgram,legacy,legacyType,command}) {
-  let renderedId=null, renderedType=null, exitSent=null, currentMarkup='', exitTimer;
-  function render(state, views){let p=isPreview?state.previewState:state.programState;if(legacy){if(p.type!==legacyType)p={phase:'hidden',type:null,commandId:p.commandId};}if(isPreview)p={...p,phase:p.type?'visible':'hidden'};
-   if(!p.type||p.phase==='hidden'){app.innerHTML='';renderedId=null;renderedType=null;currentMarkup='';return;}
-   const next=views[p.type]?.(p.eventId)||'';
-   if(p.phase==='exiting'&&!isPreview){if(app.firstElementChild&&!app.firstElementChild.classList.contains('exit')){app.firstElementChild.classList.remove('enter');app.firstElementChild.classList.add('exit');}if(isProgram&&exitSent!==p.commandId){exitSent=p.commandId;const id=p.commandId;const transitionSpeed=p.type==='result'?state.settings.resultSpeed:p.type==='penalty'?state.settings.penaltySpeed:state.settings.speed;const delay=state.settings.animations?500/transitionSpeed:0;exitTimer=setTimeout(()=>command({type:'exit-complete',target:'program',commandId:id}),delay);}return;}
-   if(renderedId!==p.commandId||renderedType!==p.type||!app.firstElementChild){app.innerHTML=next;if(app.firstElementChild)app.firstElementChild.classList.add(p.phase==='entering'?'enter':'visible');renderedId=p.commandId;renderedType=p.type;currentMarkup=next;return;}
-   if(next!==currentMarkup){const scroll=app.querySelector('.scroll-window')?.scrollTop||0;app.innerHTML=next;app.firstElementChild?.classList.add('visible');if(app.querySelector('.scroll-window'))app.querySelector('.scroll-window').scrollTop=scroll;currentMarkup=next;}
+import {animationTime} from './theme-registry.js';
+
+export function createProgramRenderer({app,isPreview,isProgram,legacy,legacyType,command},theme,motion) {
+  let renderedKey, currentMarkup, exitCommand, exitTimer;
+
+  function reset() {
+    clearTimeout(exitTimer);
+    renderedKey = currentMarkup = exitCommand = undefined;
   }
-  return {render,reset(){clearTimeout(exitTimer);renderedId=null;exitSent=null;}};
+
+  function render(state,views,layout) {
+    const program = isPreview ? state.previewState : state.programState;
+    if (!program.type || program.phase === 'hidden' || (legacy && program.type !== legacyType)) {
+      if (app.firstElementChild) app.replaceChildren();
+      reset();
+      return;
+    }
+
+    if (program.phase === 'exiting' && !isPreview) {
+      if (app.firstElementChild) motion.phase(app.firstElementChild,'exiting');
+      if (isProgram && exitCommand !== program.commandId) {
+        clearTimeout(exitTimer);
+        const commandId = exitCommand = program.commandId;
+        exitTimer = setTimeout(() => command({type:'exit-complete',target:'program',commandId}),
+          animationTime(theme,state.settings,program.type,'exiting'));
+      }
+      return;
+    }
+
+    const key = [program.type,program.commandId,program.type === 'vs' ? layout : ''].join(':');
+    const markup = views[program.type]?.(program.eventId) ?? '';
+    const root = app.firstElementChild;
+    const phase = program.phase === 'entering' && !isPreview ? 'entering' : 'visible';
+    if (key !== renderedKey || !root) {
+      reset();
+      app.innerHTML = markup;
+      if (app.firstElementChild) motion.phase(app.firstElementChild,phase);
+      renderedKey = key;
+      currentMarkup = markup;
+      return;
+    }
+
+    if (markup !== currentMarkup) {
+      const scroller = root.querySelector('.scroll-window');
+      if (scroller) {
+        const template = document.createElement('template');
+        template.innerHTML = markup;
+        const position = scroller.scrollTop;
+        scroller.replaceChildren(...template.content.querySelector('.scroll-window').childNodes);
+        scroller.scrollTop = position;
+      } else {
+        app.innerHTML = markup;
+      }
+      currentMarkup = markup;
+    }
+    if (app.firstElementChild && app.firstElementChild.dataset.phase !== phase) {
+      motion.phase(app.firstElementChild,phase);
+    }
+  }
+
+  return {render,reset};
 }

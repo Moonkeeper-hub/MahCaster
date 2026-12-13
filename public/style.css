@@ -95,3 +95,12 @@ button{cursor:pointer}
 .control textarea{ width: 100%; max-width: 100%; resize: vertical; }
 .portrait-mirrored{ transform: scaleX(-1); }
 .control .portrait-reflection{ grid-column: span 2; }
+
+.control .ri-player-controls>div {display:flex;align-items:center;gap:4px}
+.control .ri-player-controls label {flex:1}
+.control .ri-tile-controls {display:flex;flex-wrap:wrap}
+.control .ri-tile-controls button {padding:4px}
+.control .ri-tile {width:27px;height:36px;object-fit:contain}
+
+.control .layout-preview{display:inline-block;margin:4px 8px 8px 0}
+.control .player-comment{display:flex;align-items:center;justify-content:space-between;gap:6px}
