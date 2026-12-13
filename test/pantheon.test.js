@@ -398,6 +398,12 @@ test('Pantheon archive lists all sessions and uses confirmed tours without mixin
   assert.equal(requests('GetAllRounds').length,4);
   await post({type:'show',target:'preview',key:'standings'});
   assert.equal(requests('GetLastGames').length,1);
-  assert.equal((await read()).ratings.ratings[0].games,6);
+  state=await read();
+  assert.equal(state.ratings.ratings[0].games,6);
+  const metric=method=>state.diagnostics.endpoints[`/v2/common.Mimir/${method}`];
+  assert.equal(metric('GetAllRounds').count,requests('GetAllRounds').length);
+  assert.equal(metric('GetLastGames').count,1);
+  assert.equal(metric('GetObservedTables').errors,1);
+  assert.equal(metric('GetLastRoundByHash'),undefined);
   assert.doesNotMatch(await fs.readFile(join(dir,'local.json'),'utf8'),/mock-pass|mock-private-token/);
 });
